@@ -21,5 +21,11 @@ image-builder doesn't work on hosts that load Ubuntu's AppArmor profile
 container. `scripts/ci-setup.sh disk-image` unloads it on GitHub-hosted
 runners only; elsewhere that is the host administrator's decision.
 
+image-builder records the ref it is given as the installed system's update
+source. `scripts/disk-image.sh` therefore pulls by verified digest, hands
+image-builder the moving tag (`<repo>:<ver>`), and fails if the manifest's
+`target-imgref` is anything else: with a digest there, `bootc upgrade`
+silently never finds an update.
+
 Releases are platform-neutral; any hypervisor/cloud that imports qcow2 over
 HTTPS works. GitHub release assets are limited to 2 GiB each.

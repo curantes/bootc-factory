@@ -136,6 +136,16 @@ pull_verified_upstream() {
 	rm -rf "$dir"
 }
 
+# Print the logically bound images (one per line) declared in image $1.
+bound_images() {
+	# shellcheck disable=SC2016 # expanded inside the container
+	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c '
+		shopt -s nullglob
+		for f in /usr/lib/bootc/bound-images.d/*.container /usr/lib/bootc/bound-images.d/*.image; do
+			sed -n "s/^Image=//p" "$f"
+		done' | sort -u
+}
+
 image_dir() {
 	if [[ $1 == base ]]; then echo images/base; else echo "images/roles/$1"; fi
 }

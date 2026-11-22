@@ -47,7 +47,7 @@ smoke image version=default_version:
 vm-exec image cmd version=default_version:
     scripts/vm-exec.sh {{image}} {{version}} {{quote(cmd)}}
 
-# Build a compressed qcow2 from a local or remote image
+# Build a compressed qcow2 from a local build (it can't update: the ref is localhost/)
 disk image version=default_version:
     scripts/disk-image.sh localhost/bootc-{{image}}:{{version}} out/bootc-{{image}}-{{version}}.qcow2
 

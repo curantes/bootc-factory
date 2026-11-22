@@ -21,7 +21,8 @@ policy allows those exact repositories without a signature
 
 ## Consequences
 
-- If a disk-image build does not pre-pull bound images, the first service
-  start pulls them (same pinned digest).
+- Disk-image builds must pre-pull bound images into root's container storage:
+  `bootc install` copies them from there and fails if one is missing
+  (`scripts/disk-image.sh` does).
 - Containers run read-only, `NoNewPrivileges`, all capabilities dropped;
   node_exporter needs `SecurityLabelDisable` to read the host filesystem.
