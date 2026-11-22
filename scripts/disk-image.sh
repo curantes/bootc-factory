@@ -17,6 +17,11 @@ dest=${2:?$usage}
 track=${ref%%@*}
 [[ ${track##*/} == *:* ]] || die "$ref has no tag for installed systems to follow ($usage)"
 repo=$(ref_repo "$ref")
+# The layout is LVM, and the host's udev has to create /dev/<vg>/<lv>: without
+# it bootc fails after minutes with "No filesystem uuid found in target root".
+lvm_rules=(/usr/lib/udev/rules.d/*lvm.rules) # no compgen in Nix's bash
+[[ -e ${lvm_rules[0]} ]] ||
+	die "the host needs LVM's udev rules (Ubuntu: sudo apt install lvm2)"
 mkdir -p "$REPO_ROOT/out" # git-ignored, so absent on a fresh checkout
 work=$(mktemp -d "$REPO_ROOT/out/disk.XXXXXX")
 trap 'sudo rm -rf "$work"' EXIT

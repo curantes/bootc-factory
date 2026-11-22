@@ -20,6 +20,8 @@ image-builder doesn't work on hosts that load Ubuntu's AppArmor profile
 `bwrap-userns-restrict`: it also confines the bwrap inside the privileged
 container. `scripts/ci-setup.sh disk-image` unloads it on GitHub-hosted
 runners only; elsewhere that is the host administrator's decision.
+The host also needs LVM's udev rules (package `lvm2`, preinstalled on
+GitHub's runners): image-builder relies on them for the LVM layout.
 
 image-builder records the ref it is given as the installed system's update
 source. `scripts/disk-image.sh` therefore pulls by verified digest, hands
