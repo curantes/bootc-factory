@@ -138,11 +138,14 @@ jobs:
     with:
       image: base
       publish: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      # PRs: hand the gated base to the role builds below.
+      hand-off: ${{ github.event_name == 'pull_request' && needs.plan.outputs.roles != '[]' }}
 
   roles:
     needs: [lint, plan, base]
-    # Roles build on the base promoted in this run (if any), else on the
-    # currently published base.
+    # Roles build on the base built in this run (if any), else on the
+    # currently published base. main: the base this run promoted. PRs: the
+    # base this run gated, handed over as an artifact (never published).
     if: >-
       !cancelled() &&
       needs.lint.result == 'success' &&
@@ -166,8 +169,9 @@ jobs:
     with:
       image: ${{ matrix.role }}
       publish: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-      # On PRs that also change the base, roles still build on the published
-      # base; the base change itself is validated by the base job.
+      base-images: >-
+        ${{ github.event_name == 'pull_request' && needs.base.result == 'success'
+        && toJSON(needs.base.outputs) || '' }}
 
   # Single required status check for branch protection.
   ci-ok:
