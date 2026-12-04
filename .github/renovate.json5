@@ -53,7 +53,7 @@
       ],
     },
     {
-      // Quadlet .container files (logically bound images)
+      // Quadlet .container files (app images embedded in the OS image)
       customType: "regex",
       description: "Quadlet Image= references",
       managerFilePatterns: ["/\\.container$/"],

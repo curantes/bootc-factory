@@ -1,24 +1,21 @@
 #!/usr/bin/python3 -I
-"""Pin app images to their per-arch manifest digest, and embed some.
+"""Embed the app images that quadlets name into the OS image.
 
 Quadlets in git pin an image index (Renovate keeps those up to date and they
-cover every arch). Podman matches a pinned digest only against the image's
-own manifest, and `bootc install` can't copy an index-pinned bound image, so
-at build time, for each quadlet linked from
+cover every arch). For each quadlet linked from
+/usr/share/bootc-factory/embedded-images.d/:
 
-  /usr/lib/bootc/bound-images.d/                  (pulled by bootc), and
-  /usr/share/bootc-factory/embedded-images.d/     (shipped in the OS image),
-
-  - fetch the manifest the Image= line pins and check its sha256 against it,
+  - fetch the manifest its Image= line pins and check its sha256 against it,
   - if it is an index, write back its linux/<arch> digest, keeping the tag
-    (that digest is trusted because the index is); a single manifest stays.
+    (that digest is trusted because the index is; podman matches a pinned
+    digest only against the image's own manifest),
+  - copy that image unchanged into an OCI layout under
+    /usr/lib/bootc-factory/images/<quadlet>/, with the ref in <quadlet>.ref.
 
-Embedded images are then copied unchanged into an OCI layout under
-/usr/lib/bootc-factory/images/<quadlet>/, with the ref in <quadlet>.ref;
 load-images copies them into podman's storage at boot. A role build skips
-images the base already embedded.
+images the base already embedded. See docs/adr/0008-embedded-app-images.md.
 
-  pin-images [--arch amd64|arm64] [--root /] [--no-embed]
+  embed-images [--arch amd64|arm64] [--root /] [--no-embed]
 """
 
 import argparse
@@ -31,8 +28,6 @@ import shutil
 import subprocess
 import sys
 
-BOUND_DIR = "usr/lib/bootc/bound-images.d"
-# Quadlets whose image ships inside the OS image (see load-images).
 EMBED_DIR = "usr/share/bootc-factory/embedded-images.d"
 STORE = "usr/lib/bootc-factory/images"
 ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
@@ -41,7 +36,7 @@ REF = re.compile(r"^(?P<name>[^@\s]+?)(?::(?P<tag>[\w][\w.-]{0,127}))?@(?P<diges
 
 
 def die(msg):
-    print(f"pin-images: ERROR: {msg}", file=sys.stderr)
+    print(f"embed-images: ERROR: {msg}", file=sys.stderr)
     sys.exit(1)
 
 
@@ -61,8 +56,9 @@ def verified(raw, name, digest):
     return json.loads(raw)
 
 
-def arch_digest(ref, arch, fetch=fetch_raw):
+def arch_digest(ref, arch, fetch=None):
     """Return the reference to write for `ref` (unchanged if not an index)."""
+    fetch = fetch or fetch_raw
     m = REF.match(ref)
     if not m:
         die(f"{ref!r} is not pinned as name[:tag]@sha256:<digest>")
@@ -148,8 +144,6 @@ def main():
     if not args.arch:
         die(f"unknown machine {platform.machine()!r}; pass --arch")
 
-    for entry, path in quadlets(args.root, BOUND_DIR):
-        pin_quadlet(entry, path, args.arch)
     store = os.path.join(args.root, STORE)
     for entry, path in quadlets(args.root, EMBED_DIR):
         with open(path, encoding="utf-8") as f:

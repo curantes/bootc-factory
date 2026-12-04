@@ -5,7 +5,7 @@
 #   - OS image: distribution packages (RPM advisories). Go/Python libraries
 #     vendored inside AlmaLinux RPMs are reported to code scanning but do not
 #     gate: their fixes ship as RPM errata, which the OS scan already covers.
-#   - Logically bound images: everything (they are upstream builds).
+#   - Embedded app images: everything (they are upstream builds).
 # Exceptions live in security/trivyignore.yaml (statement + expiry each).
 #
 #   scripts/scan.sh <image> <version>
@@ -41,16 +41,16 @@ trivy "${os_scan[@]}" --pkg-types os \
 	--exit-code 1 --format table --output /work/trivy-gate.txt /rootfs || rc=1
 cat "$out/trivy-gate.txt"
 
-while read -r bound; do
-	[[ -n $bound ]] || continue
-	safe=$(basename "${bound%%@*}" | tr ':/' '__')
-	log "Trivy gate: bound image $bound"
+while read -r app; do
+	[[ -n $app ]] || continue
+	safe=$(basename "${app%%@*}" | tr ':/' '__')
+	log "Trivy gate: app image $app"
 	trivy image --scanners vuln \
 		--severity CRITICAL,HIGH --ignore-unfixed \
 		--ignorefile /security/trivyignore.yaml \
-		--exit-code 1 --format table --output "/work/trivy-gate-$safe.txt" "$bound" || rc=1
+		--exit-code 1 --format table --output "/work/trivy-gate-$safe.txt" "$app" || rc=1
 	cat "$out/trivy-gate-$safe.txt"
-done < <("$REPO_ROOT/scripts/bound-images.sh" "$name" "$ver")
+done < <("$REPO_ROOT/scripts/app-images.sh" "$name" "$ver")
 
 if ((rc == 0)); then log "Vulnerability gate passed"; else log "Vulnerability gate FAILED"; fi
 exit "$rc"

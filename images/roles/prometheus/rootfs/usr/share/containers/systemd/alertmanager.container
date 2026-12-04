@@ -4,12 +4,14 @@
 Description=Prometheus Alertmanager
 ConditionPathExists=/etc/alertmanager/web.yml
 Wants=network-online.target
-After=network-online.target
+After=network-online.target bootc-factory-load-images.service
+Requires=bootc-factory-load-images.service
 
 [Container]
 ContainerName=alertmanager
 Image=quay.io/prometheus/alertmanager:v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
-GlobalArgs=--storage-opt=additionalimagestore=/usr/lib/bootc/storage
+# Embedded in the OS image, loaded by bootc-factory-load-images.
+Pull=never
 Network=host
 ReadOnly=true
 NoNewPrivileges=true

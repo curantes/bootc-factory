@@ -17,7 +17,7 @@ have actionlint && run actionlint
 have zizmor && run zizmor --min-severity medium .github/workflows
 
 echo "--- python syntax"
-run python3 -m py_compile lib/factory/*.py lib/factory/bootc-state lib/factory/pin-images scripts/*.py
+run python3 -m py_compile lib/factory/*.py lib/factory/bootc-state lib/factory/embed-images scripts/*.py
 
 echo "--- unit tests"
 run python3 -I -m unittest discover -s tests
@@ -35,6 +35,21 @@ for r in images/roles/*/; do
 	grep -q 'bootc-factory/finalize' "$r/Containerfile" || { echo "$r/Containerfile: must end with finalize"; rc=1; }
 	[[ $(grep -v '^\s*$' "$r/Containerfile" | tail -1) == *finalize* ]] ||
 		{ echo "$r/Containerfile: finalize must be the LAST instruction"; rc=1; }
+done
+
+echo "--- app images are embedded, not bound"
+# bootc install can't copy a digest-pinned bound image (ADR 0008), and every
+# embedded quadlet must wait for the loader instead of pulling.
+if git ls-files -c 'images/*/bound-images.d/*' 'images/**/bound-images.d/*' | grep -q .; then
+	echo "bound-images.d: link the quadlet from usr/share/bootc-factory/embedded-images.d/ instead"
+	rc=1
+fi
+for q in $(git ls-files -c 'images/**/embedded-images.d/*'); do
+	f=$(dirname "$q")/$(readlink "$q")
+	[[ -f $f ]] || { echo "$q: link target missing"; rc=1; continue; }
+	grep -qx 'Pull=never' "$f" || { echo "$f: needs Pull=never"; rc=1; }
+	grep -qx 'Requires=bootc-factory-load-images.service' "$f" ||
+		{ echo "$f: needs Requires= and After=bootc-factory-load-images.service"; rc=1; }
 done
 
 echo "--- no dev keys committed"

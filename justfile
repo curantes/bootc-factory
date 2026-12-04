@@ -19,7 +19,7 @@ build image version=default_version:
 # Run every CI gate locally: SBOM, vulnerability, CIS compliance, boot test
 check image version=default_version: (sbom image version) (scan image version) (oscap image version) (boot-test image version)
 
-# Generate SPDX SBOMs (image + bound images)
+# Generate SPDX SBOMs (image + embedded app images)
 sbom image version=default_version:
     scripts/sbom.sh {{image}} {{version}}
 

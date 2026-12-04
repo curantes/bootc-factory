@@ -47,14 +47,6 @@ else
 	"${PODMAN[@]}" tag "$repo@$digest" "$track"
 fi
 
-# bootc install copies logically bound images from the host's root storage
-# (osbuild mounts it into the build) and fails if one is missing.
-bound=$(bound_images "$track")
-for image in $bound; do
-	log "Pulling bound image $image"
-	"${PODMAN[@]}" pull -q "$image" >/dev/null
-done
-
 mkdir -p "$work/output"
 "${PODMAN[@]}" run --rm --privileged --pull=missing \
 	--security-opt label=type:unconfined_t \

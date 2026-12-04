@@ -20,25 +20,8 @@ for svc in prometheus alertmanager; do
 		"$svc" "$svc" >"/etc/$svc/web.yml"
 done
 
-# An ephemeral VM is not a bootc install, so the bound-image store the
-# Quadlets pass to podman (additionalimagestore) does not exist, and podman
-# refuses to start without it. Create it empty, so podman pulls instead.
-# /usr/lib/bootc/storage is a symlink into /sysroot/ostree (`readlink -m`
-# resolves it although most of the target is missing), and the ephemeral
-# VM's /sysroot is read-only and otherwise unused: put a tmpfs over it.
-store=/usr/lib/bootc/storage
-if [[ ! -e $store ]]; then
-	target=$(readlink -m "$store")
-	if ! mkdir -p "$target" 2>/dev/null; then
-		top="/$(cut -d/ -f2 <<<"$target")" # e.g. /sysroot
-		mount -t tmpfs -o mode=0755 bootc-test-store "$top"
-		mkdir -p "$target"
-	fi
-fi
-[[ -d $store ]] || { echo "cannot create the bound-image store $store"; ls -la /usr/lib/bootc; exit 1; }
-
 diagnose() {
-	echo "--- bound-image store: $store -> $(readlink -f "$store" 2>&1)"
+	systemctl status --no-pager --full bootc-factory-load-images.service || true
 	for svc in prometheus alertmanager; do
 		systemctl status --no-pager --full "$svc.service" || true
 		journalctl -b -u "$svc.service" --no-pager | tail -40

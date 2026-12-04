@@ -136,24 +136,10 @@ pull_verified_upstream() {
 	rm -rf "$dir"
 }
 
-# Print the logically bound images (one per line) declared in image $1.
-# Embedded images aren't listed: they ship inside the image (app_images).
-bound_images() {
-	# shellcheck disable=SC2016 # expanded inside the container
-	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c '
-		shopt -s nullglob
-		for f in /usr/lib/bootc/bound-images.d/*.container /usr/lib/bootc/bound-images.d/*.image; do
-			sed -n "s/^Image=//p" "$f"
-		done' | sort -u
-}
-
-# Print every app image (bound and embedded) of image $1, for scans and SBOMs.
+# Print the app images (one per line) embedded in image $1 (embed-images).
 app_images() {
-	{
-		bound_images "$1"
-		"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c \
-			'shopt -s nullglob; cat /usr/lib/bootc-factory/images/*.ref'
-	} | sort -u
+	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c \
+		'shopt -s nullglob; cat /usr/lib/bootc-factory/images/*.ref' | sort -u
 }
 
 image_dir() {

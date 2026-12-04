@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Final build step of EVERY image (base and roles):
-#   1. pin logically bound images to this arch's manifest digest
+#   1. embed the quadlets' app images, pinned to this arch's digest
 #   2. render the container signature policy from policy.d fragments
 #   3. generate CIS tailoring from all cis-exceptions.d files
 #   4. (re-)apply CIS Level 2 Server hardening with oscap-im, so packages a
@@ -16,9 +16,8 @@ share=/usr/share/bootc-factory
 major=${VERSION_ID%%.*}
 ds=/usr/share/xml/scap/ssg/content/ssg-almalinux${major}-ds.xml
 
-echo "==> Pinning app images to their $(uname -m) manifests"
-# bootc install can't copy an image pinned by index digest; see the script.
-python3 -I "$lib/pin-images"
+echo "==> Embedding app images ($(uname -m))"
+python3 -I "$lib/embed-images"
 
 echo "==> Rendering /etc/containers/policy.json"
 python3 -I "$lib/render-policy.py" "$share/policy.d" /etc/containers/policy.json
@@ -71,7 +70,7 @@ rm -rf /var/cache/dnf /var/cache/ldconfig /var/lib/dnf \
 	/var/log/dnf* /var/log/hawkey.log /var/log/aide/* \
 	/var/tmp/* /tmp/* /run/dnf /run/cloud-init \
 	/var/lib/containers/cache 2>/dev/null || true
-# skopeo's blob cache (pin-images) leaves /var/lib/containers behind if empty.
+# skopeo's blob cache (embed-images) leaves /var/lib/containers behind if empty.
 rmdir /var/lib/containers 2>/dev/null || true
 
 echo "==> bootc container lint"
