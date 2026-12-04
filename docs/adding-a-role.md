@@ -23,18 +23,19 @@ This copies `images/roles/_template` to `images/roles/grafana`:
 
 ## 2. Add the application
 
-Prefer **Quadlet + logically bound images** (see `images/roles/prometheus`):
+Prefer **Quadlet + an embedded app image** (see `images/roles/prometheus`
+and ADR 0008):
 
 1. `rootfs/usr/share/containers/systemd/<app>.container` with
-   `Image=<registry>/<repo>:<tag>@sha256:<digest>` and
-   `GlobalArgs=--storage-opt=additionalimagestore=/usr/lib/bootc/storage`.
-2. Symlink it into `rootfs/usr/lib/bootc/bound-images.d/`.
-3. Allow the repository in the signature policy:
-   `rootfs/usr/share/bootc-factory/policy.d/30-<role>.json`
-   (default is `reject`; a scope may be defined only once).
-4. Open ports with a firewalld service file in `rootfs/usr/lib/firewalld/services/`
+   `Image=<registry>/<repo>:<tag>@sha256:<index digest>`, `Pull=never`, and
+   in `[Unit]` `Requires=` and `After=bootc-factory-load-images.service`.
+2. Symlink it into `rootfs/usr/share/bootc-factory/embedded-images.d/`
+   (`../../containers/systemd/<app>.container`). The build embeds the image
+   and the host loads it at boot; no registry access or signature-policy
+   entry is needed. Don't use `bound-images.d`: lint rejects it.
+3. Open ports with a firewalld service file in `rootfs/usr/lib/firewalld/services/`
    and `firewall-offline-cmd --add-service=…` in the Containerfile.
-5. Put secrets and per-host config in cloud-init, never in the image. Gate the
+4. Put secrets and per-host config in cloud-init, never in the image. Gate the
    unit with `ConditionPathExists=` on its config.
 
 RPMs from the AlmaLinux repos are fine too: `RUN dnf -y install …`.

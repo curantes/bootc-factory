@@ -60,4 +60,4 @@ deploy-time  sysctl_fs_suid_dumpable                              sysctl.d is wr
 exception    grub2_password                bootc manages the bootloader via bootupd; console access is controlled by the hypervisor/cloud platform (see docs/adr/0005)
 exception    ensure_root_password_configured  root is locked by design; admins come from cloud-init (wheel + sudo), recovery via the platform console
 exception    partition_for_home            /home is a symlink to /var/home on bootc, which is covered by the /var LV
-exception    kernel_module_overlayfs_disabled  composefs root filesystem and podman (bound images) require overlayfs (AlmaLinux 10 profile only)
+exception    kernel_module_overlayfs_disabled  composefs root filesystem and podman (app containers) require overlayfs (AlmaLinux 10 profile only)

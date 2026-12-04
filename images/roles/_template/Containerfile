@@ -13,8 +13,8 @@ LABEL org.opencontainers.image.title="bootc-__ROLE__" \
 COPY rootfs/ /
 COPY cis-exceptions.txt /usr/share/bootc-factory/cis-exceptions.d/50-__ROLE__.txt
 
-# Packages from the AlmaLinux repos only. Prefer Quadlet + logically bound
-# images for applications (see images/roles/prometheus).
+# Packages from the AlmaLinux repos only. Prefer Quadlet + an embedded app
+# image for applications (see images/roles/prometheus, docs/adding-a-role.md).
 # RUN dnf -y install <packages>
 
 # Must be the last instruction: re-applies CIS hardening and lints.
