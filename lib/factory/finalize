@@ -69,7 +69,10 @@ dnf clean all
 rm -rf /var/cache/dnf /var/cache/ldconfig /var/lib/dnf \
 	/var/lib/authselect/backups /var/lib/aide/aide.db.new.gz \
 	/var/log/dnf* /var/log/hawkey.log /var/log/aide/* \
-	/var/tmp/* /tmp/* /run/dnf /run/cloud-init 2>/dev/null || true
+	/var/tmp/* /tmp/* /run/dnf /run/cloud-init \
+	/var/lib/containers/cache 2>/dev/null || true
+# skopeo's blob cache (pin-images) leaves /var/lib/containers behind if empty.
+rmdir /var/lib/containers 2>/dev/null || true
 
 echo "==> bootc container lint"
 bootc container lint
