@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+# Copy the app images embedded in this OS image (see pin-images) into podman's
+# storage, unchanged, so their quadlets (Pull=never) find them by digest
+# without a registry. Runs every boot; images already present are skipped.
+set -euo pipefail
+
+store=/usr/lib/bootc-factory/images
+shopt -s nullglob
+for f in "$store"/*.ref; do
+	ref=$(<"$f") # <name>:<tag>@sha256:<digest>
+	if podman image exists "$ref"; then
+		echo "$ref: present"
+		continue
+	fi
+	echo "$ref: loading"
+	# Tag only: containers-storage can't take a digest as destination, and
+	# --preserve-digests fails the copy if the digest would change.
+	skopeo copy --quiet --preserve-digests "oci:${f%.ref}" "containers-storage:${ref%@*}"
+	podman image exists "$ref" || {
+		echo "ERROR: $ref not found after loading" >&2
+		exit 1
+	}
+done

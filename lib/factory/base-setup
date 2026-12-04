@@ -51,6 +51,7 @@ systemctl enable \
 	bootc-factory-stage-update.timer \
 	bootc-factory-reboot-window.timer \
 	bootc-factory-enforce-sigpolicy.service \
+	bootc-factory-load-images.service \
 	bootc-factory-aide-reinit.service
 
 # --- Container signature policy fragments --------------------------------
@@ -72,11 +73,4 @@ cat >/etc/containers/registries.d/bootc-factory.yaml <<EOF
 docker:
   ${namespace}:
     use-sigstore-attachments: true
-EOF
-
-# node_exporter is a logically bound image; it is pinned by digest, so we
-# allow it without a signature (upstream does not sign with a key we can
-# verify). See docs/adr/0004-logically-bound-images.md.
-cat >"$share/policy.d/20-node-exporter.json" <<'EOF'
-{"docker": {"quay.io/prometheus/node-exporter": [{"type": "insecureAcceptAnything"}]}}
 EOF

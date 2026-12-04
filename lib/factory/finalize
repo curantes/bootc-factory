@@ -16,9 +16,9 @@ share=/usr/share/bootc-factory
 major=${VERSION_ID%%.*}
 ds=/usr/share/xml/scap/ssg/content/ssg-almalinux${major}-ds.xml
 
-echo "==> Pinning bound images to their $(uname -m) manifests"
+echo "==> Pinning app images to their $(uname -m) manifests"
 # bootc install can't copy an image pinned by index digest; see the script.
-python3 -I "$lib/pin-bound-images"
+python3 -I "$lib/pin-images"
 
 echo "==> Rendering /etc/containers/policy.json"
 python3 -I "$lib/render-policy.py" "$share/policy.d" /etc/containers/policy.json

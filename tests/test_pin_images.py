@@ -1,4 +1,4 @@
-"""Unit tests for lib/factory/pin-bound-images (run by scripts/lint.sh)."""
+"""Unit tests for lib/factory/pin-images (run by scripts/lint.sh)."""
 
 import hashlib
 import importlib.machinery
@@ -7,9 +7,9 @@ import json
 import pathlib
 import unittest
 
-_path = pathlib.Path(__file__).resolve().parent.parent / "lib" / "factory" / "pin-bound-images"
-_loader = importlib.machinery.SourceFileLoader("pin_bound_images", str(_path))
-_spec = importlib.util.spec_from_loader("pin_bound_images", _loader)
+_path = pathlib.Path(__file__).resolve().parent.parent / "lib" / "factory" / "pin-images"
+_loader = importlib.machinery.SourceFileLoader("pin_images", str(_path))
+_spec = importlib.util.spec_from_loader("pin_images", _loader)
 pbi = importlib.util.module_from_spec(_spec)
 _loader.exec_module(pbi)
 
