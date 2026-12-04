@@ -140,6 +140,11 @@ def embed(entry, ref, store):
         )
     with open(ref_file, "w", encoding="utf-8") as f:
         f.write(ref + "\n")
+    # Rechunking (rpm-ostree build-chunked-oci) gives each user.component value
+    # its own layer, so an app bump re-downloads only that app, not the layer
+    # holding every other unpackaged file. Directories pass it to their tree.
+    for path in (layout, ref_file):
+        os.setxattr(path, "user.component", f"app-{stem}".encode())
 
 
 def main():
