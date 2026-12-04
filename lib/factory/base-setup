@@ -30,7 +30,8 @@ dnf -y install \
 	postfix \
 	python3 \
 	qemu-guest-agent \
-	scap-security-guide
+	scap-security-guide \
+	skopeo
 
 # CIS postfix_network_listening_disabled: local delivery only.
 postconf -e 'inet_interfaces = loopback-only'

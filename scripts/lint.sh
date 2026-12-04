@@ -17,7 +17,7 @@ have actionlint && run actionlint
 have zizmor && run zizmor --min-severity medium .github/workflows
 
 echo "--- python syntax"
-run python3 -m py_compile lib/factory/*.py lib/factory/bootc-state scripts/*.py
+run python3 -m py_compile lib/factory/*.py lib/factory/bootc-state lib/factory/pin-bound-images scripts/*.py
 
 echo "--- unit tests"
 run python3 -I -m unittest discover -s tests
