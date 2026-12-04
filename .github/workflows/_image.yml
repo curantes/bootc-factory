@@ -21,6 +21,11 @@
 # Any job in a run can write any artifact, so artifacts only carry content:
 # every digest that gets pushed, signed or attested comes from job outputs.
 #
+# Roles build on the published base, except in a pull request that also
+# rebuilds the base: there the base build hands its gated image on (input
+# hand-off) and the roles build on that (input base-images). Otherwise new
+# upstream fixes in the base would fail every role until main republishes it.
+#
 # Pull requests run only build and sarif. That limits what third-party code
 # can reach, not who can write to the repository: a PR from a branch in this
 # repository runs its own copy of the workflows and can request any token
@@ -39,6 +44,26 @@ on:
         description: "Push, sign, attest and promote tags"
         type: boolean
         default: false
+      hand-off:
+        description: "Base only: hand the gated image on without publishing it"
+        type: boolean
+        default: false
+      base-images:
+        description: >-
+          Roles only: this run's base build outputs (JSON). Build on that
+          gated base instead of the published one.
+        type: string
+        default: ""
+    outputs:
+      # The build job's "<manifest digest> <SBOM sha256>" per version and arch.
+      image-9-amd64:
+        value: ${{ jobs.build.outputs.image-9-amd64 }}
+      image-9-arm64:
+        value: ${{ jobs.build.outputs.image-9-arm64 }}
+      image-10-amd64:
+        value: ${{ jobs.build.outputs.image-10-amd64 }}
+      image-10-arm64:
+        value: ${{ jobs.build.outputs.image-10-arm64 }}
 
 permissions: {}
 
@@ -123,9 +148,40 @@ jobs:
           echo "$GH_TOKEN" | sudo env -u XDG_RUNTIME_DIR podman login ghcr.io -u "$ACTOR" --password-stdin
           echo "$GH_TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
 
+      - name: Download the base gated in this run
+        if: inputs.image != 'base' && inputs.base-images != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-base-${{ matrix.version }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/base
+
       - name: Resolve base image digest
         if: inputs.image != 'base'
+        env:
+          BASE_IMAGES: ${{ inputs.base-images }}
         run: |
+          if [[ -n $BASE_IMAGES ]]; then
+            # The digest comes from the base build job's outputs; the
+            # artifact only carries content (see the header).
+            want=$(jq -r --arg k "image-$VERSION-$ARCH" '.[$k] // "" | split(" ")[0] // ""' <<<"$BASE_IMAGES")
+            [[ $want =~ ^sha256:[0-9a-f]{64}$ ]] ||
+              { echo "::error::no gated base digest for $VERSION $ARCH"; exit 1; }
+            # Unpack with skopeo, which hashes every blob and the manifest,
+            # and build on that copy: what is checked is what gets used.
+            dir="$RUNNER_TEMP/base"
+            skopeo copy --quiet --preserve-digests --digestfile "$RUNNER_TEMP/base-checked" \
+              "oci-archive:$dir/image.oci.tar" "oci:$RUNNER_TEMP/base-image"
+            rm -rf "$dir"
+            have=$(<"$RUNNER_TEMP/base-checked")
+            [[ $have == "$want" ]] || { echo "::error::base artifact holds $have, gated base is $want"; exit 1; }
+            ref=localhost/bootc-base:$VERSION
+            sudo env -u XDG_RUNTIME_DIR "$(command -v skopeo)" copy --quiet \
+              "oci:$RUNNER_TEMP/base-image" "containers-storage:$ref"
+            rm -rf "$RUNNER_TEMP/base-image"
+            echo "BASE_IMAGE=$ref" >>"$GITHUB_ENV"
+            echo "Building on the base gated in this run ($want)"
+            exit 0
+          fi
           ref="$IMAGE_NAMESPACE/bootc-base:$VERSION"
           digest=$(skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)
           echo "BASE_IMAGE=$ref@sha256:$digest" >>"$GITHUB_ENV"
@@ -168,10 +224,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # ---- hand-off (main only; every gate above has passed) -------------
+      # ---- hand-off (every gate above has passed) ------------------------
+      # main: to the push job. Pull requests: the base, to the role builds.
       - name: Export the gated image
         id: export
-        if: inputs.publish
+        if: inputs.publish || inputs.hand-off
         run: |
           out="$RUNNER_TEMP/image"
           mkdir -p "$out"
@@ -187,8 +244,8 @@ jobs:
           echo "gated=$digest $sbom_sha" >>"$GITHUB_OUTPUT"
           echo "Gated image $digest ($(du -h "$out/image.oci.tar" | cut -f1))"
 
-      - name: Hand the image to the push job
-        if: inputs.publish
+      - name: Hand the image to the push job (or the role builds)
+        if: inputs.publish || inputs.hand-off
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ inputs.image }}-${{ matrix.version }}-${{ matrix.arch }}
