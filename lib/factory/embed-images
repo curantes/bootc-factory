@@ -27,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 EMBED_DIR = "usr/share/bootc-factory/embedded-images.d"
 STORE = "usr/lib/bootc-factory/images"
@@ -125,12 +126,18 @@ def embed(entry, ref, store):
     os.makedirs(store, exist_ok=True)
     print(f"{entry}: embedding {ref}")
     # Pulling by digest makes containers/image verify the manifest against it;
-    # --preserve-digests refuses any change that would alter the digest.
-    subprocess.run(
-        ["skopeo", "copy", "--quiet", "--retry-times", "3", "--preserve-digests",
-         f"docker://{name}@{digest}", f"oci:{layout}"],
-        check=True,
-    )
+    # --preserve-digests refuses any change that would alter the digest. The
+    # digest, reviewed in git, is what we trust: upstream images are unsigned,
+    # and a role build inherits the base's policy.json, which rejects them.
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as policy:
+        json.dump({"default": [{"type": "reject"}], "transports": {"docker": {
+            name: [{"type": "insecureAcceptAnything"}]}}}, policy)
+        policy.flush()
+        subprocess.run(
+            ["skopeo", "--policy", policy.name, "copy", "--quiet", "--retry-times",
+             "3", "--preserve-digests", f"docker://{name}@{digest}", f"oci:{layout}"],
+            check=True,
+        )
     with open(ref_file, "w", encoding="utf-8") as f:
         f.write(ref + "\n")
 
