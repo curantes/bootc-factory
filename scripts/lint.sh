@@ -41,6 +41,13 @@ echo "--- no dev keys committed"
 if git ls-files -c keys | grep -q 'cosign-dev'; then echo "keys/: development key is tracked"; rc=1; fi
 
 echo "--- JSON policy fragments"
-for f in $(git ls-files -co --exclude-standard '*.json'); do run python3 -I -m json.tool "$f" >/dev/null; done
+# Tracked files, plus untracked ones that are non-empty regular files: the
+# Claude Code sandbox puts placeholders (device nodes, empty files) at
+# protected names such as .mcp.json while a command runs.
+mapfile -t json_files < <(
+	git ls-files -c '*.json'
+	git ls-files -o --exclude-standard '*.json' | while read -r f; do [[ -f $f && -s $f ]] && echo "$f"; done
+)
+for f in "${json_files[@]}"; do run python3 -I -m json.tool "$f" >/dev/null; done
 
 exit "$rc"
