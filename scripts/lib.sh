@@ -21,7 +21,7 @@ TRIVY_IMAGE=ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b
 # shellcheck disable=SC2034
 SYFT_IMAGE=docker.io/anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
 # shellcheck disable=SC2034
-IMAGE_BUILDER_IMAGE=ghcr.io/osbuild/image-builder-cli:v90.0.0@sha256:8e255e3ddd056fd23255afa4ff4f7e01663b7326e0d811ce708369ff91a9df9f
+IMAGE_BUILDER_IMAGE=ghcr.io/osbuild/image-builder:v91.0.0@sha256:f33fa06204ab382eed24979bc99e880b221fbded5a369a0f40ded881d649d392
 
 # Linter versions, read by CI's lint job. Kept out of .github/ so Renovate's
 # patch bumps don't touch a protected path (scripts/policy-guard.py).
