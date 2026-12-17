@@ -10,16 +10,38 @@
 #     statement: "Not reachable: the vulnerable module is never loaded."
 #     expired_at: 2027-01-31
 vulnerabilities:
-  # --- prometheus role (prometheus v3.16.0, alertmanager v0.35.0) ---------
-  # Latest upstream releases; fixes need an upstream rebuild with newer Go
-  # modules. Exposure: off until web.yml (TLS + basic auth) exists, runs
-  # read-only with no capabilities. Renovate bumps the images as soon as
-  # upstream releases. Review on expiry.
+  # --- upstream app images (node-exporter in base; prometheus, alertmanager
+  # in the prometheus role) ---------------------------------------------
+  # Every image is the latest upstream release; fixes need upstream rebuilds
+  # with newer Go modules / Go 1.27.5. Exposure: each service stays off until
+  # its web.yml (TLS + basic auth) exists, runs read-only with no
+  # capabilities, and none of them is configured to use an https:// proxy.
+  # Renovate bumps the images as soon as upstream releases. Review on expiry.
   - id: CVE-2026-78661
     paths: ["bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
-    statement: "golang.org/x/net/html DoS (fixed in x/net 0.62.0) in prometheus v3.16.0 and alertmanager v0.35.0, both latest upstream; awaiting upstream releases. Off until web.yml (TLS + auth) exists, read-only, no capabilities. Accepted 2026-11-16."
-    expired_at: 2026-12-15
-  - id: CVE-2026-97054
-    paths: ["bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
-    statement: "Go stdlib net/http MaxBytesReader issue (fixed in Go 1.26.11/1.27.4) in prometheus v3.16.0 and alertmanager v0.35.0 (Go 1.27.3), both latest upstream; awaiting rebuilds. Off until web.yml (TLS + basic auth) exists, and auth runs before any handler reads a request body; read-only, no capabilities. Accepted 2026-11-21."
-    expired_at: 2026-12-05
+    statement: "golang.org/x/net/html DoS (fixed in x/net 0.62.0) in prometheus v3.16.0 and alertmanager v0.35.1 (x/net 0.61.0); prometheus v3.17.0 fixes it, alertmanager has no fixed release yet. Off until web.yml (TLS + auth) exists, read-only, no capabilities. Accepted 2026-11-16, renewed 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97044
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "IDNA hostname conversion CPU DoS (Go stdlib < 1.27.5, x/net < 0.64.0) in node-exporter v1.13.1, prometheus v3.16.0/v3.17.0, alertmanager v0.35.1, all latest upstream. Off until web.yml (TLS + auth) exists, read-only, no capabilities. Accepted 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97047
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "httputil.ReverseProxy trailer DoS from a malicious backend (Go stdlib < 1.27.5, x/net < 0.64.0) in node-exporter, prometheus, alertmanager, all latest upstream. Triggered by a malicious upstream behind ReverseProxy; off until web.yml (TLS + auth) exists, read-only, no capabilities. Accepted 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97048
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "RFC 2231 Content-Type/Content-Disposition parsing allocation DoS (Go stdlib < 1.27.5) in node-exporter, prometheus, alertmanager, all latest upstream. Off until web.yml (TLS + basic auth) exists; read-only, no capabilities. Accepted 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97049
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "mime/multipart Content-Disposition memory pinning (Go stdlib < 1.27.5) in node-exporter, prometheus, alertmanager, all latest upstream. Off until web.yml (TLS + basic auth) exists; read-only, no capabilities. Accepted 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97050
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "encoding/json legacy error construction CPU/memory DoS (Go stdlib < 1.27.5) in node-exporter, prometheus, alertmanager, all latest upstream. Off until web.yml (TLS + basic auth) exists; read-only, no capabilities. Accepted 2026-12-17."
+    expired_at: 2027-01-15
+  - id: CVE-2026-97053
+    paths: ["bin/node_exporter", "bin/prometheus", "bin/promtool", "bin/alertmanager", "bin/amtool"]
+    statement: "net/http client leaks requests to an https:// proxy via connection pooling (Go stdlib < 1.27.5) in node-exporter, prometheus, alertmanager, all latest upstream. Only with an https:// proxy_url, which our configs (docs/examples) never set. Accepted 2026-12-17."
+    expired_at: 2027-01-15
