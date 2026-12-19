@@ -33,7 +33,8 @@ docs/                   ADRs, operations, adding a role, cloud-init examples
 ## Quick start
 
 ```sh
-nix develop                 # or `direnv allow`: just, cosign, yq, linters, gh, bcvk
+nix develop                 # just, cosign, yq, linters, gh, bcvk; or with nix-direnv: `direnv allow`, then
+                            # `nix-direnv-reload` (again after each flake change, once you've read its diff)
 sudo apt install qemu-system-x86 qemu-utils virtiofsd   # once, for VMs: bcvk uses the host's QEMU (+ kvm group)
 scripts/setup-wizard.sh     # once: repo, signing key, environment, ruleset, Renovate
 just build base 10
