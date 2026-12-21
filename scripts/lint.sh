@@ -39,7 +39,8 @@ done
 
 echo "--- app images are embedded, not bound"
 # bootc install can't copy a digest-pinned bound image (ADR 0008), and every
-# embedded quadlet must wait for the loader instead of pulling.
+# embedded quadlet must wait for the loader instead of pulling. Wants=, not
+# Requires=: the loader fails if any image does, and the others should run.
 if git ls-files -c 'images/*/bound-images.d/*' 'images/**/bound-images.d/*' | grep -q .; then
 	echo "bound-images.d: link the quadlet from usr/share/bootc-factory/embedded-images.d/ instead"
 	rc=1
@@ -48,8 +49,14 @@ for q in $(git ls-files -c 'images/**/embedded-images.d/*'); do
 	f=$(dirname "$q")/$(readlink "$q")
 	[[ -f $f ]] || { echo "$q: link target missing"; rc=1; continue; }
 	grep -qx 'Pull=never' "$f" || { echo "$f: needs Pull=never"; rc=1; }
-	grep -qx 'Requires=bootc-factory-load-images.service' "$f" ||
-		{ echo "$f: needs Requires= and After=bootc-factory-load-images.service"; rc=1; }
+	for dep in Wants After; do
+		grep -qE "^$dep=(.* )?bootc-factory-load-images\.service( |$)" "$f" ||
+			{ echo "$f: needs $dep=bootc-factory-load-images.service"; rc=1; }
+	done
+	if grep -qE '^(Requires|BindsTo)=.*bootc-factory-load-images' "$f"; then
+		echo "$f: use Wants=, so another app's image can't stop this one"
+		rc=1
+	fi
 done
 
 echo "--- no dev keys committed"

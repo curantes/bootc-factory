@@ -2,35 +2,56 @@
 # Copy the app images embedded in this OS image (see embed-images) into
 # podman's storage, unchanged, so their quadlets (Pull=never) find them by
 # digest without a registry. Runs every boot; images already present are
-# skipped. Then remove other versions of those repositories, left by earlier
-# deployments: a rollback re-loads its own from its /usr.
+# skipped. Other versions of those repositories, left by earlier deployments,
+# are removed: a rollback re-loads its own from its /usr.
+#
+#   load-images [store]
 set -euo pipefail
 
-store=/usr/lib/bootc-factory/images
+store=${1:-/usr/lib/bootc-factory/images}
 shopt -s nullglob
-for f in "$store"/*.ref; do
-	ref=$(<"$f") # <repo>:<tag>@sha256:<digest>
-	if podman image exists "$ref"; then
-		echo "$ref: present"
-	else
-		echo "$ref: loading"
-		# Tag only: containers-storage can't take a digest as destination, and
-		# --preserve-digests fails the copy if the digest would change.
-		skopeo copy --quiet --preserve-digests "oci:${f%.ref}" "containers-storage:${ref%@*}"
-		podman image exists "$ref" || {
-			echo "ERROR: $ref not found after loading" >&2
-			exit 1
-		}
-	fi
+refs=("$store"/*.ref) # each holds <repo>:<tag>@sha256:<digest>
 
+# Every digest this OS image ships: two quadlets may use one repository.
+declare -A keep=() repos=()
+for f in "${refs[@]}"; do
+	ref=$(<"$f")
 	repo=${ref%@*}
 	[[ ${repo##*/} == *:* ]] && repo=${repo%:*}
-	keep=${ref#*@}
-	podman images --noheading --format '{{.ID}} {{.Digest}}' --filter "reference=$repo" |
-		while read -r id digest; do
-			[[ $digest == "$keep" ]] && continue
-			# podman refuses to remove an image a container still uses.
-			podman rmi "$id" >/dev/null && echo "$repo@$digest: removed (older version)" ||
-				echo "$repo@$digest: kept (in use)"
-		done
+	keep[${ref#*@}]=1
+	repos[$repo]=1
 done
+
+# Before loading: it needs less space, and loading a new digest under the
+# same tag would leave the old image without a name to find it by.
+for repo in "${!repos[@]}"; do
+	podman images --noheading --format '{{.ID}} {{.Digest}}' --filter "reference=$repo" |
+		sort -u | while read -r id digest; do
+		[[ -n ${keep[${digest:-none}]:-} ]] && continue
+		# podman refuses to remove an image a container still uses.
+		if podman rmi "$id" >/dev/null; then
+			echo "$repo@$digest: removed (older version)"
+		else
+			echo "$repo@$digest: kept (in use)"
+		fi
+	done || echo "WARNING: could not clean up older versions of $repo" >&2
+done
+
+# One image that fails to load must not keep the others from starting.
+rc=0
+for f in "${refs[@]}"; do
+	ref=$(<"$f")
+	if podman image exists "$ref"; then
+		echo "$ref: present"
+		continue
+	fi
+	echo "$ref: loading"
+	# Tag only: containers-storage can't take a digest as destination, and
+	# --preserve-digests fails the copy if the digest would change.
+	if ! skopeo copy --quiet --preserve-digests "oci:${f%.ref}" "containers-storage:${ref%@*}" ||
+		! podman image exists "$ref"; then
+		echo "ERROR: $ref: not loaded" >&2
+		rc=1
+	fi
+done
+exit "$rc"

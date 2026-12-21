@@ -5,7 +5,7 @@ Description=Prometheus Alertmanager
 ConditionPathExists=/etc/alertmanager/web.yml
 Wants=network-online.target
 After=network-online.target bootc-factory-load-images.service
-Requires=bootc-factory-load-images.service
+Wants=bootc-factory-load-images.service
 
 [Container]
 ContainerName=alertmanager

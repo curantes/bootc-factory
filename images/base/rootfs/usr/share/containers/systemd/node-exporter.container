@@ -7,7 +7,7 @@ Description=Prometheus node_exporter
 ConditionPathExists=/etc/node_exporter/web.yml
 After=network-online.target bootc-factory-load-images.service
 Wants=network-online.target
-Requires=bootc-factory-load-images.service
+Wants=bootc-factory-load-images.service
 
 [Container]
 ContainerName=node-exporter

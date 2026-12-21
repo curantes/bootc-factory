@@ -10,7 +10,9 @@ cover every arch). For each quadlet linked from
     (that digest is trusted because the index is; podman matches a pinned
     digest only against the image's own manifest),
   - copy that image unchanged into an OCI layout under
-    /usr/lib/bootc-factory/images/<quadlet>/, with the ref in <quadlet>.ref.
+    /usr/lib/bootc-factory/images/<quadlet>/, with the ref in <quadlet>.ref,
+  - check that the image really is linux/<arch> (a quadlet can pin a single
+    manifest instead of an index).
 
 load-images copies them into podman's storage at boot. A role build skips
 images the base already embedded. See docs/adr/0008-embedded-app-images.md.
@@ -117,7 +119,19 @@ def read(path):
         return None
 
 
-def embed(entry, ref, store):
+def layout_platform(layout):
+    """os/architecture from the config of the one image in an OCI layout."""
+    def blob(digest):
+        with open(os.path.join(layout, "blobs", *digest.split(":")), encoding="utf-8") as f:
+            return json.load(f)
+
+    with open(os.path.join(layout, "index.json"), encoding="utf-8") as f:
+        (entry,) = json.load(f)["manifests"]
+    config = blob(blob(entry["digest"])["config"]["digest"])
+    return f"{config.get('os')}/{config.get('architecture')}"
+
+
+def embed(entry, ref, store, arch):
     """Copy ref into an OCI layout under store, unchanged (same digest)."""
     stem = entry.rsplit(".", 1)[0]
     layout, ref_file = os.path.join(store, stem), os.path.join(store, stem + ".ref")
@@ -138,6 +152,9 @@ def embed(entry, ref, store):
              "3", "--preserve-digests", f"docker://{name}@{digest}", f"oci:{layout}"],
             check=True,
         )
+    platform_ = layout_platform(layout)
+    if platform_ != f"linux/{arch}":
+        die(f"{entry}: {ref} is {platform_}, not linux/{arch}; pin the image index")
     with open(ref_file, "w", encoding="utf-8") as f:
         f.write(ref + "\n")
     # Rechunking (rpm-ostree build-chunked-oci) gives each user.component value
@@ -165,7 +182,7 @@ def main():
             continue
         ref = pin_quadlet(entry, path, args.arch)
         if not args.no_embed:
-            embed(entry, ref, store)
+            embed(entry, ref, store, args.arch)
 
 
 if __name__ == "__main__":

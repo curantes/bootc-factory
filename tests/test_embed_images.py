@@ -78,6 +78,35 @@ class PinQuadlet(unittest.TestCase):
                 ei.pin_quadlet("app.container", str(q), "amd64")
 
 
+class Embed(unittest.TestCase):
+    def skopeo(self, arch):
+        """A subprocess.run that writes the OCI layout skopeo would."""
+        def run(cmd, check):
+            layout = pathlib.Path(cmd[-1].removeprefix("oci:"))
+            blobs = layout / "blobs" / "sha256"
+            blobs.mkdir(parents=True)
+            (blobs / "conf").write_text(json.dumps({"os": "linux", "architecture": arch}))
+            (blobs / "man").write_text(json.dumps({"config": {"digest": "sha256:conf"}}))
+            (layout / "index.json").write_text(json.dumps({"manifests": [{"digest": "sha256:man"}]}))
+        return run
+
+    def embed(self, store, arch):
+        with mock.patch.object(ei.subprocess, "run", self.skopeo(arch)), \
+                mock.patch.object(ei.os, "setxattr"):
+            ei.embed("app.container", f"{NAME}:v1@{AMD64}", store, "arm64")
+
+    def test_right_architecture(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.embed(d, "arm64")
+            self.assertEqual(pathlib.Path(d, "app.ref").read_text(), f"{NAME}:v1@{AMD64}\n")
+
+    def test_wrong_architecture_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                self.embed(d, "amd64")
+            self.assertFalse(pathlib.Path(d, "app.ref").exists())
+
+
 class Verified(unittest.TestCase):
     def test_matching_digest(self):
         raw = json.dumps(INDEX_MANIFEST).encode()

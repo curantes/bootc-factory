@@ -28,7 +28,7 @@ and ADR 0008):
 
 1. `rootfs/usr/share/containers/systemd/<app>.container` with
    `Image=<registry>/<repo>:<tag>@sha256:<index digest>`, `Pull=never`, and
-   in `[Unit]` `Requires=` and `After=bootc-factory-load-images.service`.
+   in `[Unit]` `Wants=` and `After=bootc-factory-load-images.service`.
 2. Symlink it into `rootfs/usr/share/bootc-factory/embedded-images.d/`
    (`../../containers/systemd/<app>.container`). The build embeds the image
    and the host loads it at boot; no registry access or signature-policy
