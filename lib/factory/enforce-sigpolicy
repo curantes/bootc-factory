@@ -18,5 +18,9 @@ if [[ -z $image ]]; then
 	echo "Booted image unknown; skipping." >&2
 	exit 0
 fi
+if [[ $image == localhost/* ]]; then
+	echo "$image is a local build: no registry to verify it from; skipping." >&2
+	exit 0
+fi
 echo "Signature mode is '$mode'; switching to $image with signature enforcement."
 bootc switch --enforce-container-sigpolicy "$image"

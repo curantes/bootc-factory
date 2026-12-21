@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate SPDX JSON SBOMs with Syft for a locally built image (its mounted
 # root filesystem, minus the duplicate /sysroot object store) and for each
-# logically bound image.
+# app image embedded in it, and merge them into the one that gets attested.
 #
 #   scripts/sbom.sh <image> <version>
 # shellcheck source=lib.sh
@@ -21,20 +21,28 @@ log "SBOM for $ref"
 	scan dir:/rootfs --exclude './sysroot/**' \
 	--source-name "bootc-$name" --source-version "$ver" \
 	-o "spdx-json=/work/sbom-full.spdx.json"
-# The attested SBOM is package-level: ~34k per-file entries of a bootc OS
-# would exceed the 16 MB attestation limit. The full one is kept as a report.
+
+# Not a process substitution: its failure would look like "no apps".
+apps=$("$REPO_ROOT/scripts/app-images.sh" "$name" "$ver")
+app_sboms=()
+while read -r app; do
+	[[ -n $app ]] || continue
+	digest=${app##*:}
+	safe=$(basename "${app%%@*}" | tr ':/' '__')-${digest:0:12}
+	log "SBOM for app image $app"
+	"${PODMAN[@]}" run --rm --security-opt label=disable -v "$out:/work" "$SYFT_IMAGE" \
+		scan "registry:$app" -o "spdx-json=/work/sbom-app-$safe.spdx.json"
+	app_sboms+=("$out/sbom-app-$safe.spdx.json")
+done <<<"$apps"
+
+# The attested SBOM covers the OS image and the app images inside it (Syft
+# can't see into their OCI layouts). It is package-level: ~34k per-file
+# entries of a bootc OS would exceed the 16 MB attestation limit. The full
+# ones are kept as reports.
 rm -f "$out/sbom.spdx.json"  # may be owned by the container user from an earlier run
-python3 -I "$REPO_ROOT/scripts/sbom-trim.py" "$out/sbom-full.spdx.json" "$out/sbom.spdx.json"
+python3 -I "$REPO_ROOT/scripts/sbom-trim.py" "$out/sbom-full.spdx.json" "$out/sbom.spdx.json" "${app_sboms[@]}"
 
 # GitHub attestations accept predicates up to 16 MB.
 size=$(stat -c %s "$out/sbom.spdx.json")
 ((size < 16 * 1024 * 1024)) || die "SBOM is $((size / 1024 / 1024)) MB; GitHub attestations allow 16 MB"
-
-while read -r bound; do
-	[[ -n $bound ]] || continue
-	safe=$(basename "${bound%%@*}" | tr ':/' '__')
-	log "SBOM for bound image $bound"
-	"${PODMAN[@]}" run --rm --security-opt label=disable -v "$out:/work" "$SYFT_IMAGE" \
-		scan "registry:$bound" -o "spdx-json=/work/sbom-bound-$safe.spdx.json"
-done < <("$REPO_ROOT/scripts/bound-images.sh" "$name" "$ver")
 log "SBOMs in $out"

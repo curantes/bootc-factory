@@ -1,16 +1,18 @@
 # Prometheus node_exporter. Disabled until /etc/node_exporter/web.yml exists
 # (delivered by cloud-init; see docs/examples/base-user-data.yaml).
-# Logically bound image: pulled by `bootc upgrade` before the new OS boots.
+# Embedded image: shipped in the OS image and loaded into podman's storage at
+# boot by bootc-factory-load-images.service; never pulled from a registry.
 [Unit]
 Description=Prometheus node_exporter
 ConditionPathExists=/etc/node_exporter/web.yml
-After=network-online.target
+After=network-online.target bootc-factory-load-images.service
 Wants=network-online.target
+Wants=bootc-factory-load-images.service
 
 [Container]
 ContainerName=node-exporter
 Image=quay.io/prometheus/node-exporter:v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
-GlobalArgs=--storage-opt=additionalimagestore=/usr/lib/bootc/storage
+Pull=never
 Network=host
 PodmanArgs=--pid=host
 # Reading the host filesystem requires an unconfined SELinux label.

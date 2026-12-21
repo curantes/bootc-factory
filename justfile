@@ -19,7 +19,7 @@ build image version=default_version:
 # Run every CI gate locally: SBOM, vulnerability, CIS compliance, boot test
 check image version=default_version: (sbom image version) (scan image version) (oscap image version) (boot-test image version)
 
-# Generate SPDX SBOMs (image + bound images)
+# Generate SPDX SBOMs (image + embedded app images)
 sbom image version=default_version:
     scripts/sbom.sh {{image}} {{version}}
 
@@ -47,7 +47,7 @@ smoke image version=default_version:
 vm-exec image cmd version=default_version:
     scripts/vm-exec.sh {{image}} {{version}} {{quote(cmd)}}
 
-# Build a compressed qcow2 from a local or remote image
+# Build a compressed qcow2 from a local build (it can't update: the ref is localhost/)
 disk image version=default_version:
     scripts/disk-image.sh localhost/bootc-{{image}}:{{version}} out/bootc-{{image}}-{{version}}.qcow2
 

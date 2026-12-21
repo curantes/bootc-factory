@@ -4,6 +4,11 @@ ConditionPathExists=/run/ostree-booted
 Before=aidecheck.service
 
 [Service]
+# Started from a script, bootc isn't in install_t and re-executes a
+# relabeled copy of itself from $TMPDIR; /tmp is noexec (CIS).
+RuntimeDirectory=bootc-factory-aide-reinit
+RuntimeDirectoryMode=0700
+Environment=TMPDIR=%t/bootc-factory-aide-reinit
 Type=oneshot
 ExecStart=/usr/libexec/bootc-factory/aide-reinit
 Nice=19

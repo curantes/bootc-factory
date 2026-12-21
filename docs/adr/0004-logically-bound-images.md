@@ -1,6 +1,6 @@
 # 4. Applications as Quadlet + logically bound images
 
-Date: 2026-11-15 · Status: accepted
+Date: 2026-11-15 · Status: superseded by [0008](0008-embedded-app-images.md)
 
 ## Context
 

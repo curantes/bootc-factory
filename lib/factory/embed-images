@@ -1,0 +1,189 @@
+#!/usr/bin/python3 -I
+"""Embed the app images that quadlets name into the OS image.
+
+Quadlets in git pin an image index (Renovate keeps those up to date and they
+cover every arch). For each quadlet linked from
+/usr/share/bootc-factory/embedded-images.d/:
+
+  - fetch the manifest its Image= line pins and check its sha256 against it,
+  - if it is an index, write back its linux/<arch> digest, keeping the tag
+    (that digest is trusted because the index is; podman matches a pinned
+    digest only against the image's own manifest),
+  - copy that image unchanged into an OCI layout under
+    /usr/lib/bootc-factory/images/<quadlet>/, with the ref in <quadlet>.ref,
+  - check that the image really is linux/<arch> (a quadlet can pin a single
+    manifest instead of an index).
+
+load-images copies them into podman's storage at boot. A role build skips
+images the base already embedded. See docs/adr/0008-embedded-app-images.md.
+
+  embed-images [--arch amd64|arm64] [--root /] [--no-embed]
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+EMBED_DIR = "usr/share/bootc-factory/embedded-images.d"
+STORE = "usr/lib/bootc-factory/images"
+ARCHES = {"x86_64": "amd64", "aarch64": "arm64"}
+# name[:tag]@sha256:<hex>; the tag is optional but the digest is not.
+REF = re.compile(r"^(?P<name>[^@\s]+?)(?::(?P<tag>[\w][\w.-]{0,127}))?@(?P<digest>sha256:[0-9a-f]{64})$")
+
+
+def die(msg):
+    print(f"embed-images: ERROR: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def fetch_raw(name, digest):
+    out = subprocess.run(
+        ["skopeo", "inspect", "--raw", "--retry-times", "3", f"docker://{name}@{digest}"],
+        check=True,
+        stdout=subprocess.PIPE,
+    ).stdout
+    return verified(out, name, digest)
+
+
+def verified(raw, name, digest):
+    got = "sha256:" + hashlib.sha256(raw).hexdigest()
+    if got != digest:
+        die(f"{name}@{digest}: registry returned a manifest with digest {got}")
+    return json.loads(raw)
+
+
+def arch_digest(ref, arch, fetch=None):
+    """Return the reference to write for `ref` (unchanged if not an index)."""
+    fetch = fetch or fetch_raw
+    m = REF.match(ref)
+    if not m:
+        die(f"{ref!r} is not pinned as name[:tag]@sha256:<digest>")
+    name, tag, digest = m["name"], m["tag"], m["digest"]
+    manifest = fetch(name, digest)
+    if "manifests" not in manifest:
+        return ref
+    entries = [
+        e for e in manifest["manifests"]
+        if e.get("platform", {}).get("os") == "linux"
+        and e.get("platform", {}).get("architecture") == arch
+    ]
+    digests = sorted({e["digest"] for e in entries})
+    if len(digests) != 1:
+        die(f"{ref}: expected one linux/{arch} image in the index, found {len(digests)}")
+    return f"{name}:{tag}@{digests[0]}" if tag else f"{name}@{digests[0]}"
+
+
+def quadlets(root, rel):
+    """(entry, quadlet path) for each .container/.image link in root/rel."""
+    d = os.path.join(root, rel)
+    if not os.path.isdir(d):
+        return
+    for entry in sorted(os.listdir(d)):
+        if entry.endswith((".container", ".image")):
+            # The links are relative, so this stays inside root.
+            yield entry, os.path.realpath(os.path.join(d, entry))
+
+
+def pin_quadlet(entry, path, arch):
+    """Rewrite the quadlet's Image= to the per-arch pin; return the new ref."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines(keepends=True)
+    refs = [i for i, line in enumerate(lines) if line.startswith("Image=")]
+    if len(refs) != 1:
+        die(f"{entry}: expected one Image= line, found {len(refs)}")
+    i = refs[0]
+    ref = lines[i][len("Image="):].strip()
+    new = arch_digest(ref, arch)
+    if new != ref:
+        print(f"{entry}: {ref} -> {new}")
+        lines[i] = f"Image={new}\n"
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    else:
+        print(f"{entry}: {ref} (already a single manifest)")
+    return new
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return None
+
+
+def layout_platform(layout):
+    """os/architecture from the config of the one image in an OCI layout."""
+    def blob(digest):
+        with open(os.path.join(layout, "blobs", *digest.split(":")), encoding="utf-8") as f:
+            return json.load(f)
+
+    with open(os.path.join(layout, "index.json"), encoding="utf-8") as f:
+        (entry,) = json.load(f)["manifests"]
+    config = blob(blob(entry["digest"])["config"]["digest"])
+    return f"{config.get('os')}/{config.get('architecture')}"
+
+
+def embed(entry, ref, store, arch):
+    """Copy ref into an OCI layout under store, unchanged (same digest)."""
+    stem = entry.rsplit(".", 1)[0]
+    layout, ref_file = os.path.join(store, stem), os.path.join(store, stem + ".ref")
+    shutil.rmtree(layout, ignore_errors=True)  # an older version
+    name, digest = REF.match(ref)["name"], REF.match(ref)["digest"]
+    os.makedirs(store, exist_ok=True)
+    print(f"{entry}: embedding {ref}")
+    # Pulling by digest makes containers/image verify the manifest against it;
+    # --preserve-digests refuses any change that would alter the digest. The
+    # digest, reviewed in git, is what we trust: upstream images are unsigned,
+    # and a role build inherits the base's policy.json, which rejects them.
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as policy:
+        json.dump({"default": [{"type": "reject"}], "transports": {"docker": {
+            name: [{"type": "insecureAcceptAnything"}]}}}, policy)
+        policy.flush()
+        subprocess.run(
+            ["skopeo", "--policy", policy.name, "copy", "--quiet", "--retry-times",
+             "3", "--preserve-digests", f"docker://{name}@{digest}", f"oci:{layout}"],
+            check=True,
+        )
+    platform_ = layout_platform(layout)
+    if platform_ != f"linux/{arch}":
+        die(f"{entry}: {ref} is {platform_}, not linux/{arch}; pin the image index")
+    with open(ref_file, "w", encoding="utf-8") as f:
+        f.write(ref + "\n")
+    # Rechunking (rpm-ostree build-chunked-oci) gives each user.component value
+    # its own layer, so an app bump re-downloads only that app, not the layer
+    # holding every other unpackaged file. Directories pass it to their tree.
+    for path in (layout, ref_file):
+        os.setxattr(path, "user.component", f"app-{stem}".encode())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arch", default=ARCHES.get(platform.machine()))
+    ap.add_argument("--root", default="/")
+    ap.add_argument("--no-embed", action="store_true", help="pin only (tests)")
+    args = ap.parse_args()
+    if not args.arch:
+        die(f"unknown machine {platform.machine()!r}; pass --arch")
+
+    store = os.path.join(args.root, STORE)
+    for entry, path in quadlets(args.root, EMBED_DIR):
+        with open(path, encoding="utf-8") as f:
+            current = [l[len("Image="):].strip() for l in f if l.startswith("Image=")]
+        if current and read(os.path.join(store, entry.rsplit(".", 1)[0] + ".ref")) == current[0]:
+            print(f"{entry}: {current[0]} already embedded")  # a role over the base
+            continue
+        ref = pin_quadlet(entry, path, args.arch)
+        if not args.no_embed:
+            embed(entry, ref, store, args.arch)
+
+
+if __name__ == "__main__":
+    main()

@@ -90,10 +90,11 @@ jobs:
           echo "$GH_TOKEN" | cosign login ghcr.io -u "$ACTOR" --password-stdin
           repo="ghcr.io/${OWNER,,}/bootc-$IMAGE"
           digest=$(skopeo inspect --raw "docker://$repo:$VERSION" | sha256sum | cut -d' ' -f1)
-          ref="$repo@sha256:$digest"
           # Verified the way bootc does (containers/image policy, our key).
-          scripts/verify-image.sh "$ref"
-          echo "Verified $ref"
+          scripts/verify-image.sh "$repo@sha256:$digest"
+          echo "Verified $repo@sha256:$digest"
+          # Install exactly that digest; installed systems follow the tag.
+          ref="$repo:$VERSION@sha256:$digest"
           echo "ref=$ref" >>"$GITHUB_OUTPUT"
 
       - name: Build qcow2

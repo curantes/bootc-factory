@@ -136,6 +136,12 @@ pull_verified_upstream() {
 	rm -rf "$dir"
 }
 
+# Print the app images (one per line) embedded in image $1 (embed-images).
+app_images() {
+	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c \
+		'shopt -s nullglob; cat /usr/lib/bootc-factory/images/*.ref' | sort -u
+}
+
 image_dir() {
 	if [[ $1 == base ]]; then echo images/base; else echo "images/roles/$1"; fi
 }

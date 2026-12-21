@@ -1,0 +1,11 @@
+[Unit]
+Description=Load the app images embedded in this OS image into podman
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/bootc-factory/load-images
+
+[Install]
+WantedBy=multi-user.target
