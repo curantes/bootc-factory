@@ -47,9 +47,11 @@ jobs:
         uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           package: ${{ matrix.package }}
-          # <ver>-<yyyymmdd>[.<run>][-<arch>]; never <ver> or latest
+          # <ver>-<yyyymmdd>[.<run>][-<arch>]; never <ver> or latest.
+          # (x|) instead of (x)?: the action rejects a quantifier inside a
+          # quantified group as ReDoS-prone.
           use-regex: true
-          delete-tags: '^\d+-\d{8}(\.\d+)?(-[a-z0-9]+)?$'
+          delete-tags: '^\d+-\d{8}(\.\d+|)(-[a-z0-9]+|)$'
           exclude-tags: '^(\d+|latest)$'
           older-than: 90 days
           delete-orphaned-images: true
