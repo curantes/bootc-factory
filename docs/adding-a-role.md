@@ -52,7 +52,7 @@ just check grafana 10        # SBOM, Trivy, OpenSCAP, boot test
 
 CI builds only what changed. On merge to `main` the role is published as
 `ghcr.io/curantes/bootc-grafana:<ver>`. After the first publish, make the
-package public (see `scripts/setup-wizard.sh`, step 9). It is included in the
+package public (see `scripts/setup-wizard.sh`, step 8). It is included in the
 next weekly disk-image release.
 
 ## Rules

@@ -72,18 +72,7 @@ if ask "Generate a NEW cosign key pair and store it in the 'release' environment
 	pause
 fi
 
-step "5. Repository security settings"
-if ask "Apply: Dependabot alerts on, Dependabot updates off, private vuln reporting, read-only default token, auto-merge?"; then
-	gh api -X PUT "repos/$repo/vulnerability-alerts" >/dev/null
-	gh api -X DELETE "repos/$repo/automated-security-fixes" >/dev/null || true
-	gh api -X PUT "repos/$repo/private-vulnerability-reporting" >/dev/null || true
-	gh api -X PUT "repos/$repo/actions/permissions/workflow" \
-		-f default_workflow_permissions=read -F can_approve_pull_request_reviews=false >/dev/null
-	gh repo edit "$repo" --enable-auto-merge --delete-branch-on-merge >/dev/null
-	info "Done."
-fi
-
-step "6. Commit and push"
+step "5. Commit and push"
 info "Commit keys/cosign.pub and CODEOWNERS, then push main (the ruleset comes after the first push)."
 if ask "Run 'git add -A && git commit && git push -u origin main' now?"; then
 	git add -A
@@ -91,44 +80,26 @@ if ask "Run 'git add -A && git commit && git push -u origin main' now?"; then
 	git push -u origin main
 fi
 
-step "7. Branch ruleset for main"
-if ask "Create ruleset: PR required, 'ci-ok' and 'policy-guard' must pass, squash-only, no force-push/deletion?"; then
-	# Commits are not signed locally. PR-only + squash-only + no bypass
-	# means GitHub creates (and signs) every commit that lands on main.
-	# No required_signatures rule: it also checks the PR's own commits, so
-	# it blocks squash merges of unsigned PRs even though the squash commit
-	# is signed (GitHub docs, "Require signed commits").
-	gh repo edit "$repo" --enable-squash-merge --enable-merge-commit=false \
-		--enable-rebase-merge=false >/dev/null
-	jq -n '{
-		name: "main", target: "branch", enforcement: "active",
-		conditions: {ref_name: {include: ["~DEFAULT_BRANCH"], exclude: []}},
-		rules: [
-			{type: "deletion"}, {type: "non_fast_forward"},
-			{type: "pull_request", parameters: {
-				required_approving_review_count: 0, dismiss_stale_reviews_on_push: true,
-				require_code_owner_review: false, require_last_push_approval: false,
-				required_review_thread_resolution: true,
-				allowed_merge_methods: ["squash"]}},
-			{type: "required_status_checks", parameters: {
-				strict_required_status_checks_policy: false,
-				required_status_checks: [{context: "ci-ok"}, {context: "policy-guard"}]}}
-		]}' | gh api -X POST "repos/$repo/rulesets" --input - >/dev/null
-	info "Ruleset created. Raise required_approving_review_count when you have co-maintainers."
-fi
+step "6. Repository settings and ruleset"
+info "The merge methods, Actions permissions, security settings and the ruleset for main"
+info "are declared in https://github.com/curantes/.github (config/repos/bootc-factory.json)."
+info "In a clone of it, run:"
+info "  scripts/repo-settings.sh --apply bootc-factory"
+info "The ruleset requires signed commits, in pull requests too."
+pause
 
-step "8. Install Renovate (Mend-hosted app)"
+step "7. Install Renovate (Mend-hosted app)"
 info "Open https://github.com/apps/renovate , install it for $repo only, then merge its onboarding PR."
 pause
 
-step "9. Make the GHCR packages public (after the first successful CI run on main)"
+step "8. Make the GHCR packages public (after the first successful CI run on main)"
 info "For each package (bootc-base, bootc-prometheus, …) open:"
 info "  https://github.com/users/$login/packages/container/<package>/settings"
 info "  → Danger Zone → Change visibility → Public"
 info "Repeat for every new role after its first publish."
 pause
 
-step "10. Retention"
+step "9. Retention"
 info "cleanup.yml runs in dry-run mode. After checking its logs, enable it with:"
 info "  gh variable set CLEANUP_DRY_RUN --body false --repo $repo"
 
