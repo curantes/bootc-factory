@@ -27,9 +27,10 @@ bootc docs describe for physically bound images:
   quadlet (podman matches a digest against the image's own manifest), and
   copies that image unchanged (`skopeo --preserve-digests`) into an OCI
   layout under `/usr/lib/bootc-factory/images/`.
-- At boot `bootc-factory-load-images.service` copies each into podman's
-  storage if missing, checks it by digest, and removes older versions of the
-  same repositories. Quadlets use `Pull=never` and require the loader.
+- At boot `bootc-factory-load-images.service` removes other versions of the
+  same repositories from podman's storage, copies in each image that is
+  missing, and checks it by digest. Quadlets use `Pull=never` and `Wants=` +
+  `After=` the loader: if one image fails to load, the other apps still start.
 - Not an additional image store under `/usr`: the bootc docs advise against
   it (the store isn't built to be swapped on each update).
 
@@ -51,5 +52,7 @@ bootc docs describe for physically bound images:
   `/var/lib/containers`); the first boot of a deployment spends seconds
   loading it.
 - Trivy and Syft scan the embedded refs (`scripts/app-images.sh`) as before.
+  The apps' packages are merged into the OS image's attested SBOM, since the
+  apps now ship inside it.
 - `bound-images.d` is rejected by lint, so a role can't reintroduce the
   install failure.

@@ -41,6 +41,8 @@ trivy "${os_scan[@]}" --pkg-types os \
 	--exit-code 1 --format table --output /work/trivy-gate.txt /rootfs || rc=1
 cat "$out/trivy-gate.txt"
 
+# Not a process substitution: its failure would look like "no apps".
+apps=$("$REPO_ROOT/scripts/app-images.sh" "$name" "$ver")
 while read -r app; do
 	[[ -n $app ]] || continue
 	safe=$(basename "${app%%@*}" | tr ':/' '__')
@@ -50,7 +52,7 @@ while read -r app; do
 		--ignorefile /security/trivyignore.yaml \
 		--exit-code 1 --format table --output "/work/trivy-gate-$safe.txt" "$app" || rc=1
 	cat "$out/trivy-gate-$safe.txt"
-done < <("$REPO_ROOT/scripts/app-images.sh" "$name" "$ver")
+done <<<"$apps"
 
 if ((rc == 0)); then log "Vulnerability gate passed"; else log "Vulnerability gate FAILED"; fi
 exit "$rc"

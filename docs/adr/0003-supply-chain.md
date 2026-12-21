@@ -8,7 +8,8 @@ Per image × version × arch, in the reusable workflow `_image.yml`:
 
 1. build + rechunk (`rpm-ostree compose build-chunked-oci`)
 2. `bootc container lint`
-3. SBOM (Syft, SPDX JSON) for the image and each embedded app image
+3. SBOM (Syft, SPDX JSON) for the image and each embedded app image,
+   merged into the one that is attested
 4. **Vulnerability gate** (Trivy): fail on CRITICAL/HIGH with a fix available.
    For the OS image the gate covers distribution packages (RPM advisories);
    Go/Python libraries vendored inside AlmaLinux RPMs are reported but do not
