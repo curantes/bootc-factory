@@ -60,4 +60,28 @@ sshd -T 2>/dev/null | grep -qx 'permitrootlogin no' || fail "PermitRootLogin is 
 check "CIS tailoring present"
 test -s /usr/share/bootc-factory/cis-host-tailoring.xml || fail "host tailoring missing"
 
+check "node_exporter runs with the documented setup"
+# Group "nobody" on purpose, as in docs/examples/base-user-data.yaml: here
+# that is gid 99, not the container's 65534, and the image must fix it.
+ne=/etc/node_exporter
+install -d -m 0755 "$ne" "$ne/tls"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+	-subj /CN=localhost -addext subjectAltName=DNS:localhost \
+	-keyout "$ne/tls/tls.key" -out "$ne/tls/tls.crt" 2>/dev/null || fail "openssl"
+printf 'tls_server_config:\n  cert_file: %s/tls/tls.crt\n  key_file: %s/tls/tls.key\n' "$ne" "$ne" >"$ne/web.yml"
+chgrp nobody "$ne/web.yml" "$ne/tls/tls.key"
+chmod 0640 "$ne/web.yml" "$ne/tls/tls.key"
+systemctl daemon-reload
+up=""
+if systemctl start node-exporter.service; then
+	for _ in $(seq 30); do
+		curl -fs --cacert "$ne/tls/tls.crt" -o /dev/null https://localhost:9100/metrics && up=1 && break
+		sleep 2
+	done
+fi
+if [[ -z $up ]]; then
+	journalctl -b -u node-exporter.service --no-pager | tail -30
+	fail "node_exporter does not answer"
+fi
+
 echo "base checks passed"
