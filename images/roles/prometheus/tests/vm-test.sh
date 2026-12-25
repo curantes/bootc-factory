@@ -20,6 +20,22 @@ for svc in prometheus alertmanager; do
 		"$svc" "$svc" >"/etc/$svc/web.yml"
 done
 
+# A data disk as cloud-init would format it: udev must mount it by its label.
+label=$(sed -n 's/^Description=.*(LABEL=\(.*\))$/\1/p' /usr/lib/systemd/system/bootc-prometheus-data.service)
+truncate -s 512M "$tmp/data.img"
+mkfs.xfs -q -L "$label" "$tmp/data.img"
+loop=$(losetup --find --show "$tmp/data.img")
+for _ in $(seq 30); do
+	mountpoint -q /var/lib/prometheus && break
+	sleep 1
+done
+if [[ $(findmnt -no SOURCE /var/lib/prometheus) != "$loop" ]]; then
+	echo "data disk $loop (label $label) is not mounted"
+	journalctl -b -u bootc-prometheus-data.service --no-pager | tail -20
+	exit 1
+fi
+echo "data disk mounted by label $label"
+
 diagnose() {
 	systemctl status --no-pager --full bootc-factory-load-images.service || true
 	for svc in prometheus alertmanager; do

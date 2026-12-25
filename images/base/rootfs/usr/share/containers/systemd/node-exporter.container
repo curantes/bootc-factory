@@ -27,6 +27,7 @@ Volume=/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
 Exec=--path.rootfs=/host --web.listen-address=:9100 --web.config.file=/etc/node_exporter/web.yml --collector.systemd
 
 [Service]
+ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/bootc-node-exporter.conf
 Restart=on-failure
 
 [Install]
