@@ -75,7 +75,9 @@ jobs:
           cosign-release: v2.6.6
       - name: Set up runner
         run: |
-          scripts/ci-setup.sh disk-image
+          features=(disk-image)
+          [[ $ARCH != amd64 ]] || features+=(disk-test) # arm64 runners have no KVM
+          scripts/ci-setup.sh "${features[@]}"
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Resolve and verify the published image
@@ -117,6 +119,16 @@ jobs:
           } 2>/dev/null | grep -ao 'apparmor="DENIED".*' |
             sed -E 's/ pid=[0-9]+//' | sort | uniq -c | sort -rn | head -n 100 || true)
           echo "${denials:-No AppArmor denials logged}"
+
+      # Boots an overlay of the disk; the file that gets signed isn't changed.
+      # Reports only, for now: hosts start enforcing signatures a reboot after
+      # installation, which this rightly fails. Remove continue-on-error once
+      # `bootc install` enforces them.
+      - name: Install test
+        if: matrix.arch == 'amd64'
+        continue-on-error: true
+        timeout-minutes: 25 # leaves the job time to sign and upload
+        run: scripts/disk-test.sh "$IMAGE" "$VERSION" "dist/$NAME"
 
       - name: Sign (cosign key)
         env:

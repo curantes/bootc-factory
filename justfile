@@ -51,6 +51,10 @@ vm-exec image cmd version=default_version:
 disk image version=default_version:
     scripts/disk-image.sh localhost/bootc-{{image}}:{{version}} out/bootc-{{image}}-{{version}}.qcow2
 
+# Install test: boot that qcow2 twice, the first time without network (needs KVM and ovmf)
+disk-test image version=default_version:
+    scripts/disk-test.sh {{image}} {{version}} out/bootc-{{image}}-{{version}}.qcow2
+
 # Scaffold a new role from images/roles/_template
 new-role name:
     scripts/new-role.sh {{name}}
