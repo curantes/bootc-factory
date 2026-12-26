@@ -121,12 +121,8 @@ jobs:
           echo "${denials:-No AppArmor denials logged}"
 
       # Boots an overlay of the disk; the file that gets signed isn't changed.
-      # Reports only, for now: hosts start enforcing signatures a reboot after
-      # installation, which this rightly fails. Remove continue-on-error once
-      # `bootc install` enforces them.
       - name: Install test
         if: matrix.arch == 'amd64'
-        continue-on-error: true
         timeout-minutes: 25 # leaves the job time to sign and upload
         run: scripts/disk-test.sh "$IMAGE" "$VERSION" "dist/$NAME"
 

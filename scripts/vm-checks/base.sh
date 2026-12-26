@@ -37,11 +37,11 @@ for u in sshd firewalld auditd; do
 done
 
 check "update policy"
-[[ $(systemctl is-enabled bootc-fetch-apply-updates.timer 2>/dev/null) == masked ]] ||
-	fail "bootc-fetch-apply-updates.timer is not masked"
-for u in bootc-factory-stage-update.timer bootc-factory-reboot-window.timer; do
-	systemctl is-enabled --quiet "$u" || fail "$u not enabled"
-done
+timer=bootc-fetch-apply-updates.timer
+systemctl is-enabled --quiet "$timer" || fail "$timer not enabled"
+# Exactly one window (a role may move it): upstream's every 8 hours must be gone.
+triggers=$(systemctl show -p TimersCalendar -p TimersMonotonic "$timer" | grep -o 'On[A-Za-z]*=[^;]*' || true)
+[[ $(wc -l <<<"$triggers") == 1 && $triggers == OnCalendar=* ]] || fail "$timer triggers: $triggers"
 
 check "/tmp is tmpfs with nodev,nosuid,noexec"
 opts=$(findmnt -no FSTYPE,OPTIONS /tmp) || fail "/tmp not mounted"
@@ -59,6 +59,9 @@ sshd -T 2>/dev/null | grep -qx 'permitrootlogin no' || fail "PermitRootLogin is 
 
 check "CIS tailoring present"
 test -s /usr/share/bootc-factory/cis-host-tailoring.xml || fail "host tailoring missing"
+
+check "AIDE uses one worker (more hang or corrupt the database, aide#231)"
+[[ $(grep -E '^num_workers' /etc/aide.conf) == num_workers=1 ]] || fail "num_workers in /etc/aide.conf"
 
 check "node_exporter runs with the documented setup"
 # Group "nobody" on purpose, as in docs/examples/base-user-data.yaml: here

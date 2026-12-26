@@ -33,6 +33,12 @@ dnf -y install \
 	scap-security-guide \
 	skopeo
 
+# Back to AIDE's default of one worker: the package sets four, and concurrent
+# workers share a regex match buffer (github.com/aide/aide/issues/231). AIDE
+# 0.19.2 then hangs or writes a database with missing entries.
+sed -i 's/^num_workers=.*/num_workers=1/' /etc/aide.conf
+grep -qx 'num_workers=1' /etc/aide.conf
+
 # CIS postfix_network_listening_disabled: local delivery only.
 postconf -e 'inet_interfaces = loopback-only'
 
@@ -44,15 +50,10 @@ chmod 0600 /etc/ssh/sshd_config.d/40-bootc-factory.conf
 install -d /usr/lib/systemd/system/default.target.wants
 ln -sf ../cloud-init.target /usr/lib/systemd/system/default.target.wants/cloud-init.target
 systemctl enable firewalld.service auditd.service tmp.mount
-# Replace "download + apply + reboot immediately" with staged updates and a
-# reboot window (see docs/adr/0006-update-and-reboot-policy.md).
-systemctl mask bootc-fetch-apply-updates.timer
 systemctl enable \
-	bootc-factory-stage-update.timer \
-	bootc-factory-reboot-window.timer \
-	bootc-factory-enforce-sigpolicy.service \
-	bootc-factory-load-images.service \
-	bootc-factory-aide-reinit.service
+	bootc-fetch-apply-updates.timer \
+	bootc-factory-aide-baseline.service \
+	bootc-factory-load-images.service
 
 # --- Container signature policy fragments --------------------------------
 install -d -m 0755 "$share/policy.d"

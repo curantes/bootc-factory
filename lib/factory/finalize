@@ -5,7 +5,7 @@
 #   3. generate CIS tailoring from all cis-exceptions.d files
 #   4. (re-)apply CIS Level 2 Server hardening with oscap-im, so packages a
 #      role added cannot silently undo the base hardening
-#   5. clean up and lint
+#   5. stamp the image version, clean up and lint
 set -euo pipefail
 
 lib=/usr/libexec/bootc-factory
@@ -60,6 +60,12 @@ for arg in '"audit=1"' '"audit_backlog_limit='; do
 	fi
 done
 rm -f "$kargs/10-audit.toml" "$kargs/10-audit_backlog_limit.toml"
+
+echo "==> Stamping the image version"
+# Unique per build: bootc-factory-aide-baseline.service compares it. A role
+# replaces the value it inherits from the base.
+sed -i '/^IMAGE_VERSION=/d' /usr/lib/os-release
+echo "IMAGE_VERSION=$(date -u +%Y%m%d%H%M%S)" >>/usr/lib/os-release
 
 echo "==> Cleaning up"
 dnf clean all
