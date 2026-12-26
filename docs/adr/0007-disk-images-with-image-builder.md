@@ -30,5 +30,11 @@ image-builder the moving tag (`<repo>:<ver>`), and fails if the manifest's
 `target-imgref` is anything else: with a digest there, `bootc upgrade`
 silently never finds an update.
 
+`scripts/disk-test.sh` boots each qcow2 twice before it is signed (added
+2026-12-26). CI's boot test runs the container image without installing it, so
+it can't see what `bootc install` set up. Both boots use UEFI Secure Boot. The
+first has no network, which proves the apps start from the disk alone; the
+second checks that the host refuses unsigned and wrongly signed updates.
+
 Releases are platform-neutral; any hypervisor/cloud that imports qcow2 over
 HTTPS works. GitHub release assets are limited to 2 GiB each.

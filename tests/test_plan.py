@@ -31,7 +31,8 @@ class Changed(unittest.TestCase):
     def test_tooling_scripts_build_nothing(self):
         for f in ("scripts/lint.sh", "scripts/new-role.sh", "scripts/vm-exec.sh",
                   "scripts/setup-wizard.sh", "scripts/policy-guard.py",
-                  "scripts/disk-image.sh"):
+                  "scripts/disk-image.sh", "scripts/disk-test.sh",
+                  "scripts/vm-checks/installed.sh"):
             with self.subTest(f=f):
                 self.assertEqual(changed(f), NOTHING)
 

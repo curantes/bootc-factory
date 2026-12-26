@@ -54,7 +54,8 @@ changed() {
 		# every PR anyway, policy-guard and disk images have their own
 		# workflows. Every other script still rebuilds everything.
 		scripts/lint.sh | scripts/new-role.sh | scripts/vm-exec.sh | \
-			scripts/setup-wizard.sh | scripts/policy-guard.py | scripts/disk-image.sh) ;;
+			scripts/setup-wizard.sh | scripts/policy-guard.py | scripts/disk-image.sh | \
+			scripts/disk-test.sh | scripts/vm-checks/installed.sh) ;;
 		images/base/* | lib/* | keys/* | factory.yaml | scripts/* | disk/* | security/* | \
 			.github/workflows/ci.yml | .github/workflows/_image.yml)
 			base=true
