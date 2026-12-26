@@ -43,9 +43,6 @@ first_boot() {
 
 	# Known: a new /var is still unlabeled this early in the first boot.
 	systemctl reset-failed systemd-random-seed.service 2>/dev/null
-	# Can't work offline. The signature check above already reports that gap;
-	# don't let it hide the base checks after "no failed units".
-	systemctl reset-failed bootc-factory-enforce-sigpolicy.service 2>/dev/null
 	bash ./base.sh
 	verdict $? "base checks, offline"
 	if [[ -f role.sh ]]; then

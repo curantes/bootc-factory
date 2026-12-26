@@ -53,34 +53,60 @@ hypervisor/cloud platform.**
 
 ## Updates and reboots
 
-- Nightly: `bootc upgrade` downloads and stages (signature-verified).
-- Sunday 03:00: reboot into the staged deployment (`REBOOT=auto`).
+- Sunday 03:00: `bootc-fetch-apply-updates.timer` downloads the update,
+  verifies its signature and reboots into it. No update, no reboot.
 - Change the window per host:
 
   ```ini
-  # /etc/systemd/system/bootc-factory-reboot-window.timer.d/window.conf
+  # /etc/systemd/system/bootc-fetch-apply-updates.timer.d/50-window.conf
   [Timer]
   OnCalendar=
-  OnCalendar=Wed *-*-* 04:00:00
+  OnCalendar=Wed *-*-* 02:00:00
   ```
 
-- Stage only, reboot manually: `REBOOT=never` in `/etc/bootc-factory/updates.conf`.
-- Status: `bootc status`. Apply now: `systemctl start bootc-factory-reboot-window.service`.
+  Stay clear of the daily AIDE check at 04:05, or it may report the whole
+  update as changes.
+- A host that is off during its window misses that update until the next one:
+  give it a window when it runs.
+
+- Update by hand only: `systemctl mask --now bootc-fetch-apply-updates.timer`,
+  then `bootc upgrade --apply` when it suits you.
+- Status: `bootc status`. Update now: `bootc upgrade --apply`.
 
 ## Rollback
 
 ```sh
-bootc rollback && systemctl reboot          # previous deployment
-bootc switch ghcr.io/curantes/bootc-base:10-20261115   # pin a dated build (kept 90 days)
-bootc switch ghcr.io/curantes/bootc-base:10            # back to the moving tag
+bootc rollback && systemctl reboot                       # previous deployment
+systemctl mask --now bootc-fetch-apply-updates.timer     # after the reboot
 ```
+
+Mask the timer only after the reboot: each deployment has its own `/etc`.
+Without it, the next window installs the newest image again. Or follow a dated
+build instead (kept 90 days), and later return to the moving tag, unmasking the
+timer first if you masked it:
+
+```sh
+bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:10-20261115
+systemctl unmask bootc-fetch-apply-updates.timer
+bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:10
+```
+
+Always pass `--enforce-container-sigpolicy`: `bootc switch` turns enforcement
+off without it.
 
 ## Signature enforcement
 
-On first boot `bootc-factory-enforce-sigpolicy.service` re-targets the host
-with `bootc switch --enforce-container-sigpolicy` (effective after the next
-reboot window). Check with `bootc status --json | jq .status.booted.image.image.signature`
+Systems installed from our images enforce signatures from the first boot
+(`/usr/lib/bootc/install/10-bootc-factory.toml`). Check with
+`bootc status --json | jq .status.booted.image.image.signature`
 → `"containerPolicy"`.
+
+A host that switched to our image from another one, or was installed before
+2026-12-26, may not. Switch it on once; it takes effect after a reboot:
+
+```sh
+bootc switch --enforce-container-sigpolicy ghcr.io/curantes/bootc-base:10
+```
 
 ## Compliance scan on a host
 
@@ -103,7 +129,9 @@ Yearly, or immediately if the key may be exposed:
    password manager.
 2. Commit the new public key as `keys/cosign-<yyyy>.pub` **next to** the old
    one; merge. Every image now trusts both keys (`keyPaths`).
-3. Wait until hosts have updated (one reboot window), then replace the
+3. Check that every host has booted an image that trusts both keys (`bootc
+   status`; a host may miss a window): one that only knows the old key
+   refuses every later update. Then replace the
    `COSIGN_PRIVATE_KEY` / `COSIGN_PASSWORD` secrets of the `release`
    environment and rename the new key to `keys/cosign.pub` (CI verifies with
    that file), removing the old one; merge.

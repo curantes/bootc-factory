@@ -5,8 +5,8 @@ A factory for CIS Level 2 hardened [bootc](https://bootc.dev) images based on
 **base** and **roles** that build on it.
 
 - **Base**: AlmaLinux 10 (x86_64), CIS Level 2 Server via
-  `oscap-im`, signature-enforcing `policy.json`, cloud-init, staged updates
-  with a reboot window, and node_exporter (off until it's configured).
+  `oscap-im`, signature-enforcing `policy.json`, cloud-init, weekly
+  updates in a reboot window, and node_exporter (off until it's configured).
 - **Roles**: `images/roles/<name>/`, built `FROM` the exact base digest and
   re-hardened at the end of every build. The first role is
   [`prometheus`](images/roles/prometheus) (Prometheus + Alertmanager).

@@ -1,0 +1,4 @@
+# Installed systems verify the signature of every update from the first boot,
+# with /etc/containers/policy.json (its default is "reject").
+[install]
+enforce-container-sigpolicy = true

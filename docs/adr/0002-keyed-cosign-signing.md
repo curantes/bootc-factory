@@ -31,9 +31,11 @@ e-mail SAN, while Actions certificates carry a URI SAN
   index attestation moves to a job of its own.
 - Pin cosign to **2.x**: cosign 3 stores signatures where podman/bootc do not
   look yet.
-- Hosts installed from a disk image re-target themselves once with
-  `bootc switch --enforce-container-sigpolicy` (unit
-  `bootc-factory-enforce-sigpolicy.service`).
+- Installed systems enforce signatures from the first boot:
+  `/usr/lib/bootc/install/10-bootc-factory.toml` sets
+  `enforce-container-sigpolicy`, which `bootc install` records in the
+  deployment. (Until 2026-12-26 a unit switched it on after the first boot,
+  effective one reboot later.)
 
 ## Consequences
 
