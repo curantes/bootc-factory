@@ -128,15 +128,20 @@ Yearly, or immediately if the key may be exposed:
 1. `cosign generate-key-pair` locally; save the new key + password in your
    password manager.
 2. Commit the new public key as `keys/cosign-<yyyy>.pub` **next to** the old
-   one; merge. Every image now trusts both keys (`keyPaths`).
+   one, and in `images/base/rootfs/etc/containers/policy.json` replace
+   `"keyPath": "…"` with `"keyPaths": ["…", "…"]` naming both (lint checks
+   that it matches `keys/`); merge. Every image now trusts both keys.
 3. Check that every host has booted an image that trusts both keys (`bootc
    status`; a host may miss a window): one that only knows the old key
    refuses every later update. Then replace the
    `COSIGN_PRIVATE_KEY` / `COSIGN_PASSWORD` secrets of the `release`
    environment and rename the new key to `keys/cosign.pub` (CI verifies with
-   that file), removing the old one; merge.
-4. On compromise: do steps 1–3 without waiting, and rebuild everything
-   (`workflow_dispatch` with `force`).
+   that file), removing the old one, with `policy.json` back to one
+   `keyPath`; merge.
+4. On compromise: do the same without waiting for the Sunday window. After
+   step 2, run `bootc upgrade --apply` on every host before you switch the
+   secrets; recreate a host that missed it from a new disk image. Then
+   rebuild everything (`workflow_dispatch` with `force`).
 
 ## Retention
 

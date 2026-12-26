@@ -47,9 +47,20 @@ check "/tmp is tmpfs with nodev,nosuid,noexec"
 opts=$(findmnt -no FSTYPE,OPTIONS /tmp) || fail "/tmp not mounted"
 for o in tmpfs nodev nosuid noexec; do [[ $opts == *"$o"* ]] || fail "/tmp: missing $o ($opts)"; done
 
-check "container signature policy defaults to reject"
-python3 -I -c 'import json,sys; p=json.load(open("/etc/containers/policy.json")); sys.exit(p["default"]!=[{"type":"reject"}])' ||
-	fail "policy.json default is not reject"
+check "container signature policy: signed registries only"
+# tests/test_signature_policy.py checks the base's file; this catches a role
+# or package that replaced it.
+python3 -I - /etc/containers/policy.json <<'EOF' || fail "policy.json accepts unsigned images"
+import json, sys
+policy = json.load(open(sys.argv[1]))
+local = {"containers-storage", "oci", "oci-archive"}
+ok = policy["default"] == [{"type": "reject"}] and policy["transports"].get("docker")
+for transport, scopes in policy["transports"].items():
+    for reqs in scopes.values():
+        kinds = {r["type"] for r in reqs}
+        ok = ok and (transport in local or kinds == {"reject"} or kinds == {"sigstoreSigned"})
+sys.exit(not ok)
+EOF
 
 check "crypto policy is not LEGACY"
 [[ $(update-crypto-policies --show) != LEGACY* ]] || fail "crypto policy is LEGACY"

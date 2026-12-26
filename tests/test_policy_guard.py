@@ -43,6 +43,14 @@ class Globs(unittest.TestCase):
         self.assertFalse(pg.glob_match("scripts/lib.sh", "scripts/lib.sh.bak"))
         self.assertFalse(pg.glob_match("flake.lock", "sub/flake.lock"))
 
+    def test_image_security_config_is_protected(self):
+        rootfs = "images/base/rootfs"
+        for path in ("images/base/Containerfile", f"{rootfs}/etc/containers/policy.json",
+                     f"{rootfs}/etc/containers/registries.d/bootc-factory.yaml",
+                     f"{rootfs}/usr/lib/bootc/install/10-bootc-factory.toml",
+                     "images/roles/prometheus/rootfs/etc/containers/policy.json"):
+            self.assertTrue(pg.matches_any(pg.PROTECTED, path), path)
+
 
 class Pairs(unittest.TestCase):
     def test_digest_bump(self):

@@ -7,4 +7,7 @@
 /security/                          @curantes
 /keys/                              @curantes
 /lib/factory/                       @curantes
+/images/base/Containerfile          @curantes
+/images/base/rootfs/etc/containers/ @curantes
+/images/base/rootfs/usr/lib/bootc/install/ @curantes
 /.github/                           @curantes

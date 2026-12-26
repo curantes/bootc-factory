@@ -22,7 +22,7 @@ A factory for CIS Level 2 hardened [bootc](https://bootc.dev) images based on
 images/base/            base Containerfile, upstream digests, CIS exceptions, rootfs
 images/roles/<role>/    role.yaml, Containerfile, rootfs/, cis-exceptions.txt, tests/
 images/roles/_template/ scaffold for `just new-role`
-lib/factory/            build-time tooling installed into every image (finalize, tailoring, policy)
+lib/factory/            build-time tooling installed into every image (app images, hardening, lint)
 scripts/                build/scan/gate/test/publish scripts (shared by CI and `just`)
 disk/                   image-builder blueprint (CIS disk layout)
 security/               Trivy exceptions

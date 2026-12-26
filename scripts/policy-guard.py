@@ -37,6 +37,9 @@ PROTECTED = [
     "keys/**",
     "security/**",
     "lib/factory/**",
+    "images/base/Containerfile",
+    "images/**/etc/containers/**",
+    "images/**/usr/lib/bootc/install/**",
     "**/cis-exceptions.txt",
     "factory.yaml",
 ]

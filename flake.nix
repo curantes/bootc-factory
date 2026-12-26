@@ -56,7 +56,7 @@
               yq-go
               python3
               skopeo
-              cosign # local `just dev-key` only; CI pins cosign 2.x for signing
+              cosign # scripts/setup-wizard.sh and key rotation; CI pins cosign 2.x for signing
               gh # scripts/setup-wizard.sh
               shellcheck
               actionlint

@@ -6,21 +6,53 @@
 ARG UPSTREAM_IMAGE
 FROM ${UPSTREAM_IMAGE}
 
-# Registry namespace our own images are pulled from, e.g. ghcr.io/curantes.
-# Baked into the container signature policy.
-ARG IMAGE_NAMESPACE=localhost
-
 LABEL org.opencontainers.image.title="bootc-base" \
       org.opencontainers.image.description="CIS Level 2 Server hardened AlmaLinux bootc base image" \
       org.opencontainers.image.licenses="Apache-2.0" \
       containers.bootc="1"
 
 COPY lib/factory/ /usr/libexec/bootc-factory/
-COPY keys/ /usr/share/bootc-factory/keys/
+# The keys that etc/containers/policy.json (rootfs) refers to.
+COPY keys/*.pub /etc/pki/containers/bootc-factory/
 COPY images/base/rootfs/ /
 COPY images/base/cis-exceptions.txt /usr/share/bootc-factory/cis-exceptions.d/00-base.txt
 
-RUN /usr/libexec/bootc-factory/base-setup "${IMAGE_NAMESPACE}"
+# The upgrade picks up errata published after the upstream image was built.
+RUN dnf -y upgrade --refresh \
+ && dnf -y install \
+      aide \
+      audit \
+      cloud-init \
+      firewalld \
+      openscap-scanner \
+      openscap-utils \
+      postfix \
+      python3 \
+      qemu-guest-agent \
+      scap-security-guide \
+      skopeo
+
+# Back to AIDE's default of one worker: the package sets four, and concurrent
+# workers share a regex match buffer (github.com/aide/aide/issues/231). AIDE
+# 0.19.2 then hangs or writes a database with missing entries.
+RUN sed -i 's/^num_workers=.*/num_workers=1/' /etc/aide.conf \
+ && grep -qx 'num_workers=1' /etc/aide.conf
+
+# CIS: Postfix delivers local mail only, and sshd drop-ins must be 0600 (git
+# does not keep that mode).
+RUN postconf -e 'inet_interfaces = loopback-only' \
+ && chmod 0600 /etc/ssh/sshd_config.d/40-bootc-factory.conf
+
+# cloud-init.target: the pattern used by the upstream bootc examples.
+RUN mkdir -p /usr/lib/systemd/system/default.target.wants \
+ && ln -sf ../cloud-init.target /usr/lib/systemd/system/default.target.wants/cloud-init.target \
+ && systemctl enable \
+      auditd.service \
+      bootc-factory-aide-baseline.service \
+      bootc-factory-load-images.service \
+      bootc-fetch-apply-updates.timer \
+      firewalld.service \
+      tmp.mount
 
 # Must be the last instruction of every image (base and roles).
 RUN /usr/libexec/bootc-factory/finalize

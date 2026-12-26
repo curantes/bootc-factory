@@ -59,12 +59,6 @@ disk-test image version=default_version:
 new-role name:
     scripts/new-role.sh {{name}}
 
-# Throwaway signing key for local builds (never publish with it)
-dev-key:
-    mkdir -p out/dev
-    COSIGN_PASSWORD= cosign generate-key-pair --output-key-prefix out/dev/cosign-dev
-    cp out/dev/cosign-dev.pub keys/cosign-dev.pub
-
 # Lint everything CI lints
 lint:
     scripts/lint.sh

@@ -16,9 +16,9 @@ e-mail SAN, while Actions certificates carry a URI SAN
   **password-protected cosign key pair**. The private key and password are
   secrets of the `release` GitHub environment (deployable from `main` only);
   an offline backup lives in a password manager.
-- `keys/*.pub` is baked into the base image and referenced by
-  `/etc/containers/policy.json` (default `reject`) with `keyPaths`, so a key
-  rotation ships the new key one release ahead. Local-only transports
+- `keys/*.pub` is baked into the base image and named in the static
+  `/etc/containers/policy.json` (default `reject`). During a rotation it lists
+  both keys (`keyPaths`), so the new key ships one release ahead. Local-only transports
   (`containers-storage`, `oci`, `oci-archive`) are accepted: they hold content
   already on the machine and are needed by rpm-ostree rechunking and osbuild.
 - Workflow identity comes from the GitHub build provenance attestation
