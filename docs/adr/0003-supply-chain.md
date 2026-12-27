@@ -83,7 +83,7 @@ SLSA v1.0 **Build L3**. Verify with
 
 Actions pinned by SHA, tool images pinned by digest (Renovate),
 `permissions: {}` by default, harden-runner (audit), zizmor, actionlint,
-shellcheck, OpenSSF Scorecard, branch ruleset with two required checks:
+shellcheck, branch ruleset with two required checks:
 `ci-ok` (every gate) and `policy-guard`.
 
 `policy-guard` (`scripts/policy-guard.py`, run from the default branch via
