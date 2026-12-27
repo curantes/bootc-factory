@@ -41,9 +41,25 @@ virt-install --name vm1 --memory 4096 --vcpus 2 --import \
 ```
 
 For the `prometheus` role, attach a second disk for data and use
-`docs/examples/prometheus-user-data.yaml` (it formats the disk with the label
-`promdata` on first boot; `bootc-prometheus-data.service` mounts it as
-soon as the label appears). Without a data disk, data stays on the `/var` LV.
+`docs/examples/prometheus-user-data.yaml`: it formats the disk with the label
+`promdata` on first boot and adds a systemd mount unit for it. If the disk is
+missing, Prometheus and Alertmanager don't start; `systemctl status` says why,
+but `systemctl --failed` doesn't list them. Without the mount unit, data stays
+on the `/var` LV.
+
+A host set up before 2026-12-28 has no such unit, and its disk was only mounted
+on the boot that formatted it. Add `var-lib-prometheus.mount` from the example,
+then:
+
+```sh
+systemctl daemon-reload
+systemctl stop prometheus.service alertmanager.service
+systemctl enable --now var-lib-prometheus.mount
+systemctl start prometheus.service alertmanager.service
+```
+
+Metrics stored on `/var` in the meantime are then hidden below the mount and
+still use space: `mount --bind /var /mnt` shows them in `/mnt/lib/prometheus`.
 
 ### Console access
 

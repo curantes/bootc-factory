@@ -20,24 +20,29 @@ for svc in prometheus alertmanager; do
 		"$svc" "$svc" >"/etc/$svc/web.yml"
 done
 
-# A data disk as cloud-init would format it: udev must mount it by its label.
-label=$(sed -n 's/^Description=.*(LABEL=\(.*\))$/\1/p' /usr/lib/systemd/system/bootc-prometheus-data.service)
-truncate -s 512M "$tmp/data.img"
-mkfs.xfs -q -L "$label" "$tmp/data.img"
-loop=$(losetup --find --show "$tmp/data.img")
-for _ in $(seq 30); do
-	mountpoint -q /var/lib/prometheus && break
-	sleep 1
-done
-if [[ $(findmnt -no SOURCE /var/lib/prometheus) != "$loop" ]]; then
-	echo "data disk $loop (label $label) is not mounted"
-	journalctl -b -u bootc-prometheus-data.service --no-pager | tail -20
-	exit 1
+# A data disk, set up as in docs/examples/prometheus-user-data.yaml.
+# disk-test.sh attaches one and checks it again after a reboot.
+if [[ -b /dev/disk/by-id/virtio-spare ]]; then
+	disk=$(readlink -f /dev/disk/by-id/virtio-spare)
+	mkfs.xfs -q -L promdata "$disk"
+else
+	truncate -s 512M "$tmp/data.img"
+	mkfs.xfs -q -L promdata "$tmp/data.img"
+	disk=$(losetup --find --show "$tmp/data.img")
 fi
-echo "data disk mounted by label $label"
+cat >/etc/systemd/system/var-lib-prometheus.mount <<'UNIT'
+[Mount]
+What=/dev/disk/by-label/promdata
+Where=/var/lib/prometheus
+Type=xfs
+Options=nodev,nosuid,noexec,nofail
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 
 diagnose() {
-	systemctl status --no-pager --full bootc-factory-load-images.service || true
+	systemctl status --no-pager --full bootc-factory-load-images.service var-lib-prometheus.mount || true
 	for svc in prometheus alertmanager; do
 		systemctl status --no-pager --full "$svc.service" || true
 		journalctl -b -u "$svc.service" --no-pager | tail -40
@@ -45,7 +50,15 @@ diagnose() {
 }
 
 systemctl daemon-reload
+# Only for the next boot: now the services themselves must pull in the mount.
+systemctl enable var-lib-prometheus.mount
 systemctl start prometheus.service alertmanager.service || { diagnose; exit 1; }
+if [[ $(findmnt -no SOURCE /var/lib/prometheus) != "$disk" ]]; then
+	echo "data disk $disk is not mounted"
+	diagnose
+	exit 1
+fi
+echo "data disk mounted before the services"
 
 ready() {
 	local url=$1
