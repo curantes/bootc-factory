@@ -1,0 +1,5 @@
+# Read cosign signatures stored next to the image. Same scope as in
+# /etc/containers/policy.json.
+docker:
+  ghcr.io/curantes:
+    use-sigstore-attachments: true

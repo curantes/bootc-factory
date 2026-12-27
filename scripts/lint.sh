@@ -17,14 +17,18 @@ have actionlint && run actionlint
 have zizmor && run zizmor --min-severity medium .github/workflows
 
 echo "--- python syntax"
-run python3 -m py_compile lib/factory/*.py lib/factory/embed-images scripts/*.py
+run python3 -m py_compile lib/factory/embed-images scripts/*.py
 
 echo "--- unit tests"
 run python3 -I -m unittest discover -s tests
 
 echo "--- CIS exception files"
-run python3 -I lib/factory/gen-tailoring.py --check \
-	--exceptions images/base/cis-exceptions.txt images/roles/*/cis-exceptions.txt
+# The build itself fails on rule ids that the SCAP datastream doesn't have.
+awk '/^[[:space:]]*(#|$)/ { next }
+	$1 !~ /^(exception|deploy-time)$/ || $2 !~ /^[A-Za-z0-9_.-]+$/ || NF < 3 {
+		print FILENAME ":" FNR ": expected: <exception|deploy-time> <rule> <reason>"; bad = 1
+	}
+	END { exit bad }' images/base/cis-exceptions.txt images/roles/*/cis-exceptions.txt || rc=1
 
 echo "--- role metadata"
 for r in images/roles/*/; do
@@ -59,10 +63,7 @@ for q in $(git ls-files -c 'images/**/embedded-images.d/*'); do
 	fi
 done
 
-echo "--- no dev keys committed"
-if git ls-files -c keys | grep -q 'cosign-dev'; then echo "keys/: development key is tracked"; rc=1; fi
-
-echo "--- JSON policy fragments"
+echo "--- JSON files"
 # Tracked files, plus untracked ones that are non-empty regular files: the
 # Claude Code sandbox puts placeholders (device nodes, empty files) at
 # protected names such as .mcp.json while a command runs.

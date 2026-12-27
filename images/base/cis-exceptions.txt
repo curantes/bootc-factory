@@ -9,7 +9,7 @@
 #                      arguments, running services, live sysctl values).
 #                      Skipped by the CI gate; on-host scans check it.
 #   rule  Short SSG rule id (without xccdf_org.ssgproject.content_rule_).
-#         Ids missing from a version's datastream are ignored with a warning.
+#         The build fails on an id that the datastream doesn't have.
 #   reason  Mandatory free text.
 #
 # Every change to this file needs a CODEOWNERS security review.
@@ -32,9 +32,9 @@ deploy-time  grub2_audit_backlog_limit_argument  set via /usr/lib/bootc/kargs.d,
 
 # --- Runtime state: no systemd/kernel to query inside a container build ----
 # oscap reports "error" for these in the build; the config is still written.
-deploy-time  service_auditd_enabled          enabled in base-setup; active state only exists at boot
+deploy-time  service_auditd_enabled          enabled in the Containerfile; active state only exists at boot
 deploy-time  service_crond_enabled           enabled by remediation; active state only exists at boot
-deploy-time  service_firewalld_enabled       enabled in base-setup; active state only exists at boot
+deploy-time  service_firewalld_enabled       enabled in the Containerfile; active state only exists at boot
 deploy-time  service_systemd-journald_enabled  static unit; active state only exists at boot
 deploy-time  audit_rules_privileged_commands rules are generated from SUID/SGID binaries on the live system
 deploy-time  sysctl_net_ipv4_conf_all_forwarding                  sysctl.d is written at build; the live value is the host kernel's
@@ -60,4 +60,4 @@ deploy-time  sysctl_fs_suid_dumpable                              sysctl.d is wr
 exception    grub2_password                bootc manages the bootloader via bootupd; console access is controlled by the hypervisor/cloud platform (see docs/adr/0005)
 exception    ensure_root_password_configured  root is locked by design; admins come from cloud-init (wheel + sudo), recovery via the platform console
 exception    partition_for_home            /home is a symlink to /var/home on bootc, which is covered by the /var LV
-exception    kernel_module_overlayfs_disabled  composefs root filesystem and podman (app containers) require overlayfs (AlmaLinux 10 profile only)
+exception    kernel_module_overlayfs_disabled  composefs root filesystem and podman (app containers) require overlayfs

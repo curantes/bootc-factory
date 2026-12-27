@@ -10,8 +10,6 @@ cd "$REPO_ROOT"
 # would use the caller's /run/user/<uid>/containers/auth.json and leave it
 # root-owned. Drop it so root uses /run/containers/0/auth.json.
 read -r -a PODMAN <<<"${PODMAN:-sudo env -u XDG_RUNTIME_DIR podman}"
-# Registry namespace baked into the signature policy, e.g. ghcr.io/owner.
-IMAGE_NAMESPACE=${IMAGE_NAMESPACE:-localhost}
 ARCH=${ARCH:-$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')}
 
 # Tool images, pinned by digest (Renovate keeps them current). Used by the

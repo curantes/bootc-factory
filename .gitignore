@@ -1,5 +1,4 @@
 /out/
-/keys/cosign-dev.pub
 *.key
 *.qcow2
 __pycache__/

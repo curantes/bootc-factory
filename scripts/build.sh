@@ -4,7 +4,7 @@
 #
 #   scripts/build.sh <base|role> <version>
 #
-# Env: IMAGE_NAMESPACE  registry namespace for the signature policy (base)
+# Env: IMAGE_NAMESPACE  where CI publishes; the signature policy must trust it
 #      BASE_IMAGE       base image for roles (default: local base build)
 #      PODMAN           podman command (default: root podman via sudo)
 # shellcheck source=lib.sh
@@ -15,6 +15,13 @@ ver=${2:?usage: build.sh <image> <version>}
 require_image "$name"
 ref=$(local_ref "$name" "$ver")
 raw="$ref-raw"
+
+# Hosts would refuse every update from a namespace their policy doesn't list.
+policy=images/base/rootfs/etc/containers/policy.json
+if [[ -n ${IMAGE_NAMESPACE:-} ]]; then
+	jq -e --arg ns "$IMAGE_NAMESPACE" '.transports.docker | has($ns)' "$policy" >/dev/null ||
+		die "$policy does not trust $IMAGE_NAMESPACE; change it there and in registries.d/bootc-factory.yaml"
+fi
 
 # Local builds may happen before the first commit or with uncommitted changes.
 revision=$(git rev-parse --verify -q HEAD || echo uncommitted)
@@ -39,7 +46,6 @@ if [[ $name == base ]]; then
 	upstream="${repo%:*}@${upstream#*@}"
 	args=(
 		--build-arg "UPSTREAM_IMAGE=$upstream"
-		--build-arg "IMAGE_NAMESPACE=$IMAGE_NAMESPACE"
 		-f images/base/Containerfile .
 	)
 else
@@ -85,7 +91,7 @@ printf '%s\n' \
 "${PODMAN[@]}" rmi "$raw" "$chunked" >/dev/null
 
 log "Linting $ref"
-"${PODMAN[@]}" run --rm "$ref" bootc container lint
+"${PODMAN[@]}" run --rm "$ref" bootc container lint --fatal-warnings
 
 # Rechunking rewrites the image. A damaged RPM database still lists every
 # package, but dependency lookups fail, breaking dnf here and in every image

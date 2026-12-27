@@ -43,7 +43,6 @@ RPMs from the AlmaLinux repos are fine too: `RUN dnf -y install …`.
 ## 3. Test locally
 
 ```sh
-just dev-key                 # once, if you don't have keys/cosign.pub locally
 just build base 10
 just build grafana 10
 just check grafana 10        # SBOM, Trivy, OpenSCAP, boot test
