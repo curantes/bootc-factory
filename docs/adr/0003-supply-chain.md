@@ -12,10 +12,16 @@ Per image × version × arch, in the reusable workflow `_image.yml`:
    merged into the one that is attested
 4. **Vulnerability gate** (Trivy): fail on CRITICAL/HIGH with a fix available.
    For the OS image the gate covers distribution packages (RPM advisories);
-   Go/Python libraries vendored inside AlmaLinux RPMs are reported but do not
-   gate, since their fixes arrive as RPM errata. Embedded app images
+   Trivy leaves out Go/Python libraries vendored inside AlmaLinux RPMs, since
+   their fixes arrive as RPM errata. Embedded app images
    (upstream builds) are gated on everything. Exceptions in `security/trivyignore.yaml`
-   require a statement and an expiry. Full results go to GitHub code scanning.
+   require a statement and an expiry. GitHub code scanning gets what Trivy finds
+   in the OS and the apps at any severity, exceptions included: an accepted CVE
+   stays an open alert until it is fixed. CVEs that AlmaLinux has no fix for
+   yet are not listed (Trivy only knows its released errata), so 0 findings in
+   the OS means nothing left to update, not no CVEs. For those, scan the
+   published SBOM with Grype; on 2026-12-27 it listed about 8,200 for the base,
+   7,400 of them in the kernel.
    Scanners read the mounted image root filesystem: after rechunking, files
    are hardlinks into `/sysroot/ostree`, which layer-based scanning skips.
 5. **Compliance gate** (OpenSCAP, CIS L2 Server minus documented exceptions)
