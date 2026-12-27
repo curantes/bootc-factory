@@ -2,7 +2,8 @@
 """policy-guard: may this pull request merge without the owner's approval?
 
 The `policy-guard` required check. It enforces, independently of
-.github/renovate.json5, which pull requests may merge without a human:
+.github/renovate.json5 and the shared preset it extends, which pull
+requests may merge without a human:
 
 - PRs opened by an approver (the repository owner by default) pass.
 - PRs opened by Renovate pass when they only bump a pinned version or
