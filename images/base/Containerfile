@@ -49,7 +49,7 @@ RUN mkdir -p /usr/lib/systemd/system/default.target.wants \
  && systemctl enable \
       auditd.service \
       bootc-factory-aide-baseline.service \
-      bootc-factory-load-images.service \
+      bootc-factory-image-prune.service \
       bootc-fetch-apply-updates.timer \
       firewalld.service \
       tmp.mount

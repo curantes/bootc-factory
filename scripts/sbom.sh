@@ -31,7 +31,7 @@ while read -r app; do
 	safe=$(basename "${app%%@*}" | tr ':/' '__')-${digest:0:12}
 	log "SBOM for app image $app"
 	"${PODMAN[@]}" run --rm --security-opt label=disable -v "$out:/work" "$SYFT_IMAGE" \
-		scan "registry:$app" -o "spdx-json=/work/sbom-app-$safe.spdx.json"
+		scan "registry:$app" --platform "linux/$ARCH" -o "spdx-json=/work/sbom-app-$safe.spdx.json"
 	app_sboms+=("$out/sbom-app-$safe.spdx.json")
 done <<<"$apps"
 

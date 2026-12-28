@@ -32,12 +32,15 @@ def review(login, state, commit=HEAD):
     return {"user": {"login": login}, "state": state, "commit_id": commit}
 
 
-QUADLET = "images/roles/prometheus/rootfs/usr/share/containers/systemd/prometheus.container"
+ROOTFS = "images/roles/prometheus/rootfs/usr/share"
+PINS = f"{ROOTFS}/bootc-factory/app-images.d/prometheus.env"
+QUADLET = f"{ROOTFS}/containers/systemd/prometheus.container"
 
 
 class Globs(unittest.TestCase):
     def test_globs(self):
-        self.assertTrue(pg.glob_match("**/*.container", QUADLET))
+        self.assertTrue(pg.matches_any(pg.ALLOWED, PINS))
+        self.assertFalse(pg.matches_any(pg.ALLOWED, QUADLET))
         self.assertTrue(pg.glob_match("**/cis-exceptions.txt", "images/base/cis-exceptions.txt"))
         self.assertTrue(pg.glob_match(".github/**", ".github/workflows/ci.yml"))
         self.assertFalse(pg.glob_match("scripts/lib.sh", "scripts/lib.sh.bak"))
@@ -54,16 +57,16 @@ class Globs(unittest.TestCase):
 
 class Pairs(unittest.TestCase):
     def test_digest_bump(self):
-        self.assertIsNone(pg.check_pair(f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.16.0@{D2}"))
+        self.assertIsNone(pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D2}"))
 
     def test_patch_bump(self):
-        self.assertIsNone(pg.check_pair(f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.16.1@{D2}"))
+        self.assertIsNone(pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.16.1@{D2}"))
 
     def test_minor_bump_needs_review(self):
-        self.assertIn("more than a patch", pg.check_pair(f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.17.0@{D2}"))
+        self.assertIn("more than a patch", pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.17.0@{D2}"))
 
     def test_image_swap_needs_review(self):
-        self.assertIn("more than a version", pg.check_pair(f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=evil.io/p/prometheus:v3.16.1@{D2}"))
+        self.assertIn("more than a version", pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=evil.io/p/prometheus:v3.16.1@{D2}"))
 
     def test_upstream_env_digest(self):
         old = f"UPSTREAM_IMAGE_10=quay.io/almalinuxorg/almalinux-bootc:10@{D1}"
@@ -113,7 +116,7 @@ class LinePairs(unittest.TestCase):
 
 class Files(unittest.TestCase):
     def test_allowed_bump(self):
-        f = file(QUADLET, (f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.16.1@{D2}"))
+        f = file(PINS, (f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.16.1@{D2}"))
         self.assertEqual(pg.check_files([f]), [])
 
     def test_protected_and_unlisted(self):
@@ -125,8 +128,8 @@ class Files(unittest.TestCase):
         self.assertIn("not in the Renovate allowlist", reasons[1])
 
     def test_new_or_renamed_file(self):
-        self.assertIn("added", pg.check_files([file("x/new.container", status="added")])[0])
-        renamed = file(QUADLET, status="renamed", previous_filename="old.container")
+        self.assertIn("added", pg.check_files([file(PINS.replace("prometheus.env", "new.env"), status="added")])[0])
+        renamed = file(PINS, status="renamed", previous_filename="old.env")
         self.assertIn("renamed", pg.check_files([renamed])[0])
 
     def test_missing_patch(self):
@@ -135,8 +138,8 @@ class Files(unittest.TestCase):
 
 class Decide(unittest.TestCase):
     OWNER = {"curantes"}
-    BUMP = [file(QUADLET, (f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.16.0@{D2}"))]
-    MINOR = [file(QUADLET, (f"Image=quay.io/p/prometheus:v3.16.0@{D1}", f"Image=quay.io/p/prometheus:v3.17.0@{D2}"))]
+    BUMP = [file(PINS, (f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D2}"))]
+    MINOR = [file(PINS, (f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.17.0@{D2}"))]
 
     def test_owner_passes(self):
         self.assertTrue(pg.decide(pr("curantes"), self.MINOR, [], self.OWNER)[0])

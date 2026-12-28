@@ -17,7 +17,7 @@ have actionlint && run actionlint
 have zizmor && run zizmor --min-severity medium .github/workflows
 
 echo "--- python syntax"
-run python3 -m py_compile lib/factory/embed-images scripts/*.py
+run python3 -m py_compile scripts/*.py
 
 echo "--- unit tests"
 run python3 -I -m unittest discover -s tests
@@ -42,25 +42,37 @@ for r in images/roles/*/; do
 done
 
 echo "--- app images are embedded, not bound"
-# bootc install can't copy a digest-pinned bound image (ADR 0008), and every
-# embedded quadlet must wait for the loader instead of pulling. Wants=, not
-# Requires=: the loader fails if any image does, and the others should run.
-if git ls-files -c 'images/*/bound-images.d/*' 'images/**/bound-images.d/*' | grep -q .; then
-	echo "bound-images.d: link the quadlet from usr/share/bootc-factory/embedded-images.d/ instead"
+# bootc install can't copy a digest-pinned bound image (ADR 0008).
+if git ls-files -c 'images/**/bound-images.d/*' | grep -q .; then
+	echo "bound-images.d: pin the image in usr/share/bootc-factory/app-images.d/ instead"
 	rc=1
 fi
-for q in $(git ls-files -c 'images/**/embedded-images.d/*'); do
-	f=$(dirname "$q")/$(readlink "$q")
-	[[ -f $f ]] || { echo "$q: link target missing"; rc=1; continue; }
-	grep -qx 'Pull=never' "$f" || { echo "$f: needs Pull=never"; rc=1; }
-	for dep in Wants After; do
-		grep -qE "^$dep=(.* )?bootc-factory-load-images\.service( |$)" "$f" ||
-			{ echo "$f: needs $dep=bootc-factory-load-images.service"; rc=1; }
+# Each .image unit must load a pinned app, under the one name that its cleanup
+# relies on, and no .container may name a registry image: hosts can't pull any.
+while read -r f; do
+	app=$(basename "$f" .image)
+	name=localhost/$app:embedded
+	for line in "Image=oci:/usr/lib/bootc-factory/images/$app:$name" "ImageTag=$name"; do
+		grep -qxF "$line" "$f" || { echo "$f: needs $line"; rc=1; }
 	done
-	if grep -qE '^(Requires|BindsTo)=.*bootc-factory-load-images' "$f"; then
-		echo "$f: use Wants=, so another app's image can't stop this one"
-		rc=1
-	fi
+	grep -qE "^[A-Z0-9_]+=[^:@]+/$app:[^:@]+@sha256:[0-9a-f]{64}\$" "${f%%/rootfs/*}"/rootfs/usr/share/bootc-factory/app-images.d/*.env ||
+		{ echo "$f: no pin for $app in app-images.d"; rc=1; }
+done < <(git ls-files -co --exclude-standard 'images/**/containers/systemd/*.image')
+while read -r f; do
+	for line in "Image=$(basename "$f" .container).image" Pull=never; do
+		grep -qxF "$line" "$f" || { echo "$f: needs $line"; rc=1; }
+	done
+done < <(git ls-files -co --exclude-standard 'images/**/containers/systemd/*.container')
+# finalize skips an app the base embedded, so a role must not replace base.env
+# or pin the same app again.
+while read -r f; do
+	owner=$(basename "${f%%/rootfs/*}")
+	[[ $(basename "$f") == "$owner.env" ]] || { echo "$f: must be named $owner.env"; rc=1; }
+done < <(git ls-files -co --exclude-standard 'images/**/app-images.d/*')
+for f in images/roles/*/rootfs/usr/share/bootc-factory/app-images.d/*.env; do
+	[[ -f $f ]] || continue
+	dup=$(sed -nE 's|^[A-Z0-9_]+=.*/([^/:]+):[^:]*@.*|\1|p' "$f" images/base/rootfs/usr/share/bootc-factory/app-images.d/base.env | sort | uniq -d)
+	[[ -z $dup ]] || { echo "$f: $dup is pinned twice or already in the base"; rc=1; }
 done
 
 echo "--- JSON files"

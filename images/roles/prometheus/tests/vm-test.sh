@@ -42,7 +42,7 @@ WantedBy=multi-user.target
 UNIT
 
 diagnose() {
-	systemctl status --no-pager --full bootc-factory-load-images.service var-lib-prometheus.mount || true
+	systemctl status --no-pager --full prometheus-image.service alertmanager-image.service var-lib-prometheus.mount || true
 	for svc in prometheus alertmanager; do
 		systemctl status --no-pager --full "$svc.service" || true
 		journalctl -b -u "$svc.service" --no-pager | tail -40

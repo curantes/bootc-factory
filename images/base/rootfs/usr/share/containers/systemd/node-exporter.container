@@ -1,17 +1,15 @@
 # Prometheus node_exporter. Disabled until /etc/node_exporter/web.yml exists
 # (delivered by cloud-init; see docs/examples/base-user-data.yaml).
-# Embedded image: shipped in the OS image and loaded into podman's storage at
-# boot by bootc-factory-load-images.service; never pulled from a registry.
+# The app image ships in the OS image (node-exporter.image), never from a registry.
 [Unit]
 Description=Prometheus node_exporter
 ConditionPathExists=/etc/node_exporter/web.yml
-After=network-online.target bootc-factory-load-images.service
+After=network-online.target
 Wants=network-online.target
-Wants=bootc-factory-load-images.service
 
 [Container]
 ContainerName=node-exporter
-Image=quay.io/prometheus/node-exporter:v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+Image=node-exporter.image
 Pull=never
 Network=host
 PodmanArgs=--pid=host

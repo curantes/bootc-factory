@@ -1,13 +1,12 @@
 #!/usr/bin/bash
 # Final build step of EVERY image (base and roles):
-#   1. embed the quadlets' app images, pinned to this arch's digest
+#   1. embed the app images pinned in app-images.d
 #   2. generate CIS tailoring from all cis-exceptions.d files
 #   3. (re-)apply CIS Level 2 Server hardening with oscap-im, so packages a
 #      role added cannot silently undo the base hardening
 #   4. stamp the image version, clean up and lint
 set -euo pipefail
 
-lib=/usr/libexec/bootc-factory
 share=/usr/share/bootc-factory
 
 # shellcheck source=/dev/null
@@ -16,7 +15,27 @@ major=${VERSION_ID%%.*}
 ds=/usr/share/xml/scap/ssg/content/ssg-almalinux${major}-ds.xml
 
 echo "==> Embedding app images ($(uname -m))"
-python3 -I "$lib/embed-images"
+# One OCI layout per app, loaded at boot by its Quadlet .image unit. skopeo takes
+# this arch's image from the pinned index and checks every digest on the way.
+# --insecure-policy: upstream doesn't sign, the digest reviewed in git is what we
+# trust, and policy.json rejects these registries on purpose.
+pins=$(cat "$share"/app-images.d/*.env | sed -n 's/^[A-Z0-9_]*=//p')
+for ref in $pins; do
+	if ! [[ $ref =~ ^([a-z0-9./_-]+):[^:@/]+@(sha256:[0-9a-f]{64})$ ]]; then
+		echo "ERROR: app-images.d: $ref is not <repo>:<tag>@sha256:<digest>" >&2
+		exit 1
+	fi
+	app=${BASH_REMATCH[1]##*/}
+	layout=/usr/lib/bootc-factory/images/$app
+	[[ -d $layout ]] && continue # a role: the base has embedded it
+	echo "$app: $ref"
+	mkdir -p "${layout%/*}"
+	skopeo --insecure-policy copy --quiet --retry-times 3 --preserve-digests \
+		"docker://${BASH_REMATCH[1]}@${BASH_REMATCH[2]}" "oci:$layout:localhost/$app:embedded"
+	# Rechunking gives each user.component its own layer, so an app bump makes
+	# hosts download only that app.
+	setfattr -n user.component -v "app-$app" "$layout"
+done
 
 echo "==> Generating CIS tailoring files"
 # tailor <name> <kinds>: the CIS profile without the exceptions of these
@@ -81,7 +100,7 @@ rm -rf /var/cache/dnf /var/cache/ldconfig /var/lib/dnf \
 	/var/lib/containers/cache /var/lib/rpm-state/* 2>/dev/null || true
 # Left by the kernel package when dnf upgrades it; /boot must be empty.
 rm -f /boot/symvers-*
-# skopeo's blob cache (embed-images) leaves /var/lib/containers behind if empty.
+# skopeo's blob cache leaves /var/lib/containers behind if empty.
 rmdir /var/lib/containers 2>/dev/null || true
 
 echo "==> bootc container lint"
