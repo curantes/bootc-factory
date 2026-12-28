@@ -39,6 +39,6 @@ write_files:
       -----END PRIVATE KEY-----
 
 runcmd:
-  - [firewall-cmd, --permanent, --add-service=bootc-node-exporter]
+  - [firewall-cmd, --permanent, --add-service=prometheus-node-exporter]
   - [firewall-cmd, --reload]
   - [systemctl, start, node-exporter.service]

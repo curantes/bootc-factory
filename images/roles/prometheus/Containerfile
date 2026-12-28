@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.title="bootc-prometheus" \
 COPY rootfs/ /
 COPY cis-exceptions.txt /usr/share/bootc-factory/cis-exceptions.d/50-prometheus.txt
 
-RUN firewall-offline-cmd --add-service=bootc-prometheus --add-service=bootc-alertmanager
+RUN firewall-offline-cmd --add-service=prometheus --add-service=prometheus-alertmanager
 
 # Must be the last instruction: re-applies CIS hardening and lints.
 RUN /usr/libexec/bootc-factory/finalize

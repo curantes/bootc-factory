@@ -52,7 +52,7 @@ fi
 while read -r f; do
 	app=$(basename "$f" .image)
 	name=localhost/$app:embedded
-	for line in "Image=oci:/usr/lib/bootc-factory/images/$app:$name" "ImageTag=$name"; do
+	for line in "Image=oci:/usr/lib/containers-image-cache/$app:$name" "ImageTag=$name"; do
 		grep -qxF "$line" "$f" || { echo "$f: needs $line"; rc=1; }
 	done
 	grep -qE "^[A-Z0-9_]+=[^:@]+/$app:[^:@]+@sha256:[0-9a-f]{64}\$" "${f%%/rootfs/*}"/rootfs/usr/share/bootc-factory/app-images.d/*.env ||

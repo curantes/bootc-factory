@@ -76,5 +76,5 @@ code=$(curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost:9090/ap
 [[ $code != 200 ]] || { echo "admin API is enabled"; exit 1; }
 echo "admin API disabled (HTTP $code)"
 
-firewall-cmd --permanent --query-service=bootc-prometheus
-firewall-cmd --permanent --query-service=bootc-alertmanager
+firewall-cmd --permanent --query-service=prometheus
+firewall-cmd --permanent --query-service=prometheus-alertmanager

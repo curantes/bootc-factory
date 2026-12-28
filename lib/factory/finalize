@@ -26,7 +26,7 @@ for ref in $pins; do
 		exit 1
 	fi
 	app=${BASH_REMATCH[1]##*/}
-	layout=/usr/lib/bootc-factory/images/$app
+	layout=/usr/lib/containers-image-cache/$app
 	[[ -d $layout ]] && continue # a role: the base has embedded it
 	echo "$app: $ref"
 	mkdir -p "${layout%/*}"

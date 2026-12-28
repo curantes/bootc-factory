@@ -12,8 +12,11 @@ such scripts only while upstream has no option. Podman does have one: a Quadlet
 ## Decision
 
 The app images still ship inside the OS image, one OCI layout per app under
-`/usr/lib/bootc-factory/images/`. What changes is who puts them there and who
-loads them:
+`/usr/lib/containers-image-cache/`, the directory Fedora's bootc example for
+[physically bound images](https://gitlab.com/fedora/bootc/examples/-/tree/main/physically-bound-images)
+uses. The example stores `dir:` copies and a `mapping.txt` for its own load
+script; we store `oci:` layouts, because those carry the image name that Quadlet
+needs. What changes is who puts them there and who loads them:
 
 - **Pins** move from the quadlets to
   `/usr/share/bootc-factory/app-images.d/<base|role>.env`, still
@@ -22,7 +25,7 @@ loads them:
 - **Build:** `finalize` runs one `skopeo copy --preserve-digests` per pin. It
   picks this arch's image from the index and fails if a digest doesn't match,
   so nothing rewrites the pins per arch any more.
-- **Host:** `<app>.image` pulls `oci:/usr/lib/bootc-factory/images/<app>` into
+- **Host:** `<app>.image` pulls `oci:/usr/lib/containers-image-cache/<app>` into
   Podman's storage, and `<app>.container` names it with `Image=<app>.image`.
   Quadlet makes the container wait for its own image only, so a broken image
   can't stop another app.
