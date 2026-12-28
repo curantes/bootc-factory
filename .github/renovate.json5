@@ -1,16 +1,17 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: [
-    "config:best-practices", // digest pinning for images, SHA pinning for actions
-    ":semanticCommits",
-    ":dependencyDashboard",
+    // What all my repositories share (based on config:best-practices: digest
+    // pinning for images, SHA pinning for actions). No automerge in there.
+    "github>curantes/.github:renovate-config",
     ":separateMultipleMajorReleases",
   ],
-  timezone: "Europe/Stockholm",
   // Default: a human reviews and merges, after a week. packageRules below
   // opt specific update types into automerge (label "automerge"). The
   // policy-guard check enforces the same split independently.
   labels: ["dependencies", "review-required"],
+  // The preset's 3 days for GitHub releases beat this setting: see the first
+  // package rule.
   minimumReleaseAge: "7 days",
   // Required checks are not strict and main re-runs every gate before it
   // publishes, so don't rebuild every open PR after each merge.
@@ -25,19 +26,16 @@
   ],
   // Renovate reads Dependabot alerts and opens [SECURITY] PRs immediately
   // (vulnerability PRs have no minimumReleaseAge); automerge follows the
-  // packageRules like any other update.
+  // packageRules like any other update. These labels replace the ones from
+  // the packageRules. Only GitHub Actions can get an alert here, and those are
+  // always reviewed.
   vulnerabilityAlerts: {
-    enabled: true,
-    addLabels: ["security"],
-    schedule: ["at any time"],
+    labels: ["dependencies", "review-required", "security"],
   },
-  osvVulnerabilityAlerts: true,
-  nix: { enabled: true },
-  // Weekly flake.lock refresh. It only feeds the dev shell (CI doesn't use
-  // the flake), so it merges itself.
+  // Weekly flake.lock refresh, all Monday (preset). It only feeds the dev
+  // shell and `nix flake check` (CI doesn't use the flake), so it merges
+  // itself.
   lockFileMaintenance: {
-    enabled: true,
-    schedule: ["before 6am on monday"],
     automerge: true,
     labels: ["dependencies", "automerge"],
     minimumReleaseAge: null, // no single release to age; would wait forever
@@ -82,7 +80,15 @@
       ],
     },
   ],
+  // These come after the preset's rules, and later rules win.
   packageRules: [
+    {
+      // Before the exceptions below. By datasource, so that it can't reach
+      // lock file maintenance, which has none and must not wait.
+      description: "GitHub releases: a week here too, not the preset's 3 days",
+      matchDatasources: ["github-tags", "github-releases"],
+      minimumReleaseAge: "7 days",
+    },
     {
       description: "Local build references are not real dependencies",
       matchPackageNames: ["localhost/**"],
@@ -139,7 +145,8 @@
       description: "GitHub Actions: always reviewed, weekly, one group",
       matchManagers: ["github-actions"],
       groupName: "github actions",
-      schedule: ["before 6am on monday"],
+      // All day: hosted Renovate can miss a window of a few hours
+      schedule: ["* * * * 1"],
       automerge: false,
       labels: ["dependencies", "review-required"],
       minimumReleaseAge: "7 days",
