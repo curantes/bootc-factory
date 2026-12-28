@@ -1,0 +1,12 @@
+# Loads the Alertmanager image embedded in the OS image into podman's storage.
+[Unit]
+Description=Load the embedded Alertmanager image
+
+[Image]
+# Always this name: bootc-factory-image-prune.service relies on it.
+Image=oci:/usr/lib/bootc-factory/images/alertmanager:localhost/alertmanager:embedded
+ImageTag=localhost/alertmanager:embedded
+
+[Quadlet]
+# Nothing comes from the network.
+DefaultDependencies=false

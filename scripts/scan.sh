@@ -52,14 +52,14 @@ while read -r app; do
 	[[ -n $app ]] || continue
 	digest=${app##*:}
 	safe=$(basename "${app%%@*}" | tr ':/' '__')-${digest:0:12}
-	if trivy image --scanners vuln \
+	if trivy image --platform "linux/$ARCH" --scanners vuln \
 		--format sarif --output "/work/trivy-app-$safe.sarif" "$app"; then
 		app_reports+=("$(basename "$(ref_repo "$app")")=$out/trivy-app-$safe.sarif")
 	else
 		complete=0 rc=1
 	fi
 	log "Trivy gate: app image $app"
-	trivy image --scanners vuln \
+	trivy image --platform "linux/$ARCH" --scanners vuln \
 		--severity CRITICAL,HIGH --ignore-unfixed \
 		--ignorefile /security/trivyignore.yaml \
 		--exit-code 1 --format table --output "/work/trivy-gate-$safe.txt" "$app" || rc=1

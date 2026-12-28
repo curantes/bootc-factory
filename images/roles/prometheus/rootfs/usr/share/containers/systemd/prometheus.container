@@ -4,13 +4,11 @@
 Description=Prometheus server
 ConditionPathExists=/etc/prometheus/web.yml
 Wants=network-online.target
-After=network-online.target bootc-factory-load-images.service
-Wants=bootc-factory-load-images.service
+After=network-online.target
 
 [Container]
 ContainerName=prometheus
-Image=quay.io/prometheus/prometheus:v3.17.0@sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
-# Embedded in the OS image, loaded by bootc-factory-load-images.
+Image=prometheus.image
 Pull=never
 Network=host
 ReadOnly=true

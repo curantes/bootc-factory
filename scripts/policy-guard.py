@@ -28,7 +28,7 @@ RENOVATE = "renovate[bot]"
 # Files Renovate may change without review (globs; ** crosses directories).
 ALLOWED = [
     "images/base/upstream.env",
-    "**/*.container",
+    "images/**/app-images.d/*.env",
     "scripts/lib.sh",
     "flake.lock",
 ]

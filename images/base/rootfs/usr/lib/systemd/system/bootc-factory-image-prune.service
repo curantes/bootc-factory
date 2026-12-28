@@ -1,0 +1,17 @@
+# Every version of an embedded app image is loaded under the same name
+# (containers/systemd/<app>.image), so after an update or a rollback the other
+# version has no name left, and this removes it.
+#
+# Not in the .image units: Podman stores a new image before it names it, so one
+# app's cleanup could remove the image that another app is still loading.
+# multi-user.target is reached after every app has loaded its image and started.
+[Unit]
+Description=Remove app images of other OS versions
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman image prune --force
+
+[Install]
+WantedBy=multi-user.target

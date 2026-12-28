@@ -42,23 +42,14 @@
   },
   customManagers: [
     {
-      // images/base/upstream.env and other `# renovate:` annotated KEY=ref lines
+      // images/base/upstream.env and app-images.d/*.env (app images embedded in
+      // the OS image): `# renovate:` annotated KEY=ref lines
       customType: "regex",
       description: "Annotated image references in env files",
       managerFilePatterns: ["/(^|/)[^/]+\\.env$/"],
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z0-9_]+=\\S+?:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
-    },
-    {
-      // Quadlet .container files (app images embedded in the OS image)
-      customType: "regex",
-      description: "Quadlet Image= references",
-      managerFilePatterns: ["/\\.container$/"],
-      matchStrings: [
-        "Image=(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
-      ],
-      datasourceTemplate: "docker",
     },
     {
       // Tool images in scripts/lib.sh

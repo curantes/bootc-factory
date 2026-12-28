@@ -134,10 +134,10 @@ pull_verified_upstream() {
 	rm -rf "$dir"
 }
 
-# Print the app images (one per line) embedded in image $1 (embed-images).
+# Print the app images (one per line) embedded in image $1 (finalize).
 app_images() {
 	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$1" -c \
-		'shopt -s nullglob; cat /usr/lib/bootc-factory/images/*.ref' | sort -u
+		'cat /usr/share/bootc-factory/app-images.d/*.env' | sed -n 's/^[A-Z0-9_]*=//p' | sort -u
 }
 
 image_dir() {

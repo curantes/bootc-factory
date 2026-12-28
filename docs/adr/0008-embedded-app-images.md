@@ -1,6 +1,6 @@
 # 8. App images embedded in the OS image
 
-Date: 2026-12-04 · Status: accepted · Supersedes [0004](0004-logically-bound-images.md)
+Date: 2026-12-04 · Status: accepted · Supersedes [0004](0004-logically-bound-images.md) · Amended by [0010](0010-app-images-with-quadlet-image-units.md): the scripts below are gone
 
 ## Context
 

@@ -24,15 +24,16 @@ This copies `images/roles/_template` to `images/roles/grafana`:
 ## 2. Add the application
 
 Prefer **Quadlet + an embedded app image** (see `images/roles/prometheus`
-and ADR 0008):
+and ADR 0010):
 
-1. `rootfs/usr/share/containers/systemd/<app>.container` with
-   `Image=<registry>/<repo>:<tag>@sha256:<index digest>`, `Pull=never`, and
-   in `[Unit]` `Wants=` and `After=bootc-factory-load-images.service`.
-2. Symlink it into `rootfs/usr/share/bootc-factory/embedded-images.d/`
-   (`../../containers/systemd/<app>.container`). The build embeds the image
-   and the host loads it at boot; no registry access or signature-policy
-   entry is needed. Don't use `bound-images.d`: lint rejects it.
+1. Pin the image in `rootfs/usr/share/bootc-factory/app-images.d/<role>.env`:
+   a `# renovate:` line and `<APP>=<registry>/<repo>/<app>:<tag>@sha256:<index
+   digest>`. The build embeds it as `<app>`, the last part of the repository.
+2. In `rootfs/usr/share/containers/systemd/`, copy `prometheus.image` to
+   `<app>.image` and change the names, then write `<app>.container` with
+   `Image=<app>.image` and `Pull=never`. The host loads the image at boot; no
+   registry access or signature-policy entry is needed. Don't use
+   `bound-images.d`: lint rejects it.
 3. Open ports with a firewalld service file in `rootfs/usr/lib/firewalld/services/`
    and `firewall-offline-cmd --add-service=…` in the Containerfile.
 4. Put secrets and per-host config in cloud-init, never in the image. Gate the

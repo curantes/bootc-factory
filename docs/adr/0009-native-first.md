@@ -20,8 +20,6 @@ which CIS mounts `noexec`.
 
 | Script | Why it exists | Goes away when |
 |---|---|---|
-| `load-images` (host) | bootc can't install digest-pinned bound images (ADR 0008) | Quadlet `.image` units can load the embedded copy, or bootc fixes bound images |
-| `embed-images` | embeds the app images and pins them per arch | with `load-images` |
 | `finalize` | the last step every image shares: hardening, cleanup, lint | stays |
 
 Replaced on 2026-12-26: the update timers and reboot script by bootc's own
@@ -30,6 +28,8 @@ signature enforcement by bootc's install config
 ([0002](0002-keyed-cosign-signing.md)), the AIDE script by a plain unit,
 `base-setup` by Containerfile steps, the generated signature policy by a static
 `policy.json`, and our tailoring generator by `autotailor` (openscap-utils).
+On 2026-12-28: `load-images` and `embed-images` by Quadlet `.image` units and
+`skopeo` ([0010](0010-app-images-with-quadlet-image-units.md)).
 
 ## Consequences
 
