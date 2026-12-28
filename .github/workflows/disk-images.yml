@@ -98,13 +98,20 @@ jobs:
           # Install exactly that digest; installed systems follow the tag.
           ref="$repo:$VERSION@sha256:$digest"
           echo "ref=$ref" >>"$GITHUB_OUTPUT"
+          # The file is one build, so its name has the minor release (10.3).
+          release=$(skopeo inspect --config "docker://$repo@sha256:$digest" |
+            jq -r '.config.Labels["redhat.version-id"]')
+          [[ $release =~ ^$VERSION\.[0-9]+$ ]] ||
+            { echo "::error::$repo@sha256:$digest has no minor release: redhat.version-id is '$release'"; exit 1; }
+          echo "release=$release" >>"$GITHUB_OUTPUT"
 
       - name: Build qcow2
         env:
           REF: ${{ steps.ref.outputs.ref }}
+          RELEASE: ${{ steps.ref.outputs.release }}
         run: |
           mkdir -p dist
-          name="bootc-$IMAGE-$VERSION-$(uname -m).qcow2"
+          name="bootc-$IMAGE-$RELEASE-$(uname -m).qcow2"
           scripts/disk-image.sh "$REF" "dist/$name"
           echo "NAME=$name" >>"$GITHUB_ENV"
 

@@ -8,7 +8,6 @@ FROM ${UPSTREAM_IMAGE}
 
 LABEL org.opencontainers.image.title="bootc-base" \
       org.opencontainers.image.description="CIS Level 2 Server hardened AlmaLinux bootc base image" \
-      org.opencontainers.image.licenses="Apache-2.0" \
       containers.bootc="1"
 
 COPY lib/factory/ /usr/libexec/bootc-factory/

@@ -27,13 +27,16 @@ fi
 revision=$(git rev-parse --verify -q HEAD || echo uncommitted)
 [[ -z $(git status --porcelain 2>/dev/null) ]] || revision+="-dirty"
 
-labels=(
-	--label "org.opencontainers.image.version=$ver"
-	--label "org.opencontainers.image.revision=$revision"
-	--label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+# Image metadata, set on the final image: the OCI image spec's predefined keys.
+declare -A meta=(
+	[revision]=$revision
+	[created]=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	# Upstream's, inherited, would name AlmaLinux as the distributor.
+	[vendor]=${GITHUB_REPOSITORY_OWNER:-local}
 )
 if [[ -n ${GITHUB_SERVER_URL:-} ]]; then
-	labels+=(--label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
+	meta[source]=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY
+	meta[url]=${meta[source]}
 fi
 
 if [[ $name == base ]]; then
@@ -43,6 +46,8 @@ if [[ $name == base ]]; then
 	# stored as repo@digest; the pinned tag is only there for Renovate.
 	pull=never
 	repo=${upstream%%@*}
+	meta[base.name]=$repo
+	meta[base.digest]=${upstream#*@}
 	upstream="${repo%:*}@${upstream#*@}"
 	args=(
 		--build-arg "UPSTREAM_IMAGE=$upstream"
@@ -51,12 +56,39 @@ if [[ $name == base ]]; then
 else
 	pull=missing
 	base=${BASE_IMAGE:-$(local_ref base "$ver")}
-	labels+=(--label "io.github.bootc-factory.base=$base")
+	# A base built in the same CI run is still local, but published by then.
+	meta[base.name]=${base%%@*}
+	[[ $base != localhost/* || -z ${IMAGE_NAMESPACE:-} ]] || meta[base.name]="$IMAGE_NAMESPACE/bootc-base:$ver"
 	args=(--build-arg "BASE_IMAGE=$base" -f "images/roles/$name/Containerfile" "images/roles/$name")
 fi
 
 log "Building $raw"
-"${PODMAN[@]}" build --pull="$pull" "${labels[@]}" -t "$raw" "${args[@]}"
+"${PODMAN[@]}" build --pull="$pull" -t "$raw" "${args[@]}"
+if [[ $name != base ]]; then
+	meta[base.digest]=${base#*@}
+	[[ $base == *@* ]] || meta[base.digest]=$("${PODMAN[@]}" image inspect --format '{{.Digest}}' "$base")
+fi
+
+# Like upstream's: <major.minor>.<date>.<build>. The minor comes from the image,
+# because `dnf upgrade` can be ahead of the base. It is only recorded: hosts
+# follow the major tag, since a minor gets no updates once the next one is out.
+# shellcheck disable=SC2016 # expanded inside the container
+minor=$("${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/bash "$raw" -c '. /etc/os-release && echo "$VERSION_ID"')
+[[ $minor =~ ^$ver\.[0-9]+$ ]] || die "$raw is AlmaLinux '$minor', not $ver"
+meta[version]=$minor.$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER:-0}
+for key in title description; do
+	meta[$key]=$("${PODMAN[@]}" image inspect --format "{{index .Config.Labels \"org.opencontainers.image.$key\"}}" "$raw")
+done
+
+# As labels, which bootc and podman show, and as manifest annotations, where the
+# spec defines them. Rechunking leaves its own temporary image as base.name.
+metadata=(--label "redhat.version-id=$minor")
+for key in "${!meta[@]}"; do
+	[[ $key == base.* ]] || metadata+=(--label "org.opencontainers.image.$key=${meta[$key]}")
+	metadata+=(--annotation "org.opencontainers.image.$key=${meta[$key]}")
+done
+# Inherited values that describe upstream's image, not this one.
+for key in build-date release version; do metadata+=(--unsetlabel "$key"); done
 
 chunked="$ref-chunked"
 log "Rechunking into $chunked"
@@ -71,7 +103,7 @@ log "Rechunking into $chunked"
 # Rechunking re-creates directories that span several chunks with default
 # metadata, undoing CIS permission fixes (e.g. /etc/cron.d 0700 -> 0755).
 # Compare ownership/modes before and after, restore any difference in one
-# small final layer, and (re)apply our labels there.
+# small final layer, and set the image metadata there.
 snapshot() {
 	"${PODMAN[@]}" run --rm --network=none --entrypoint /usr/bin/find "$1" / -xdev \
 		\( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp \) -prune -o \
@@ -87,7 +119,7 @@ printf '%s\n' \
 	"FROM $chunked" \
 	"RUN --network=none --mount=type=bind,source=fix.sh,target=/run/fix.sh sh -eu /run/fix.sh" \
 	>"$fixdir/Containerfile"
-"${PODMAN[@]}" build --pull=never "${labels[@]}" -t "$ref" "$fixdir"
+"${PODMAN[@]}" build --pull=never "${metadata[@]}" -t "$ref" "$fixdir"
 "${PODMAN[@]}" rmi "$raw" "$chunked" >/dev/null
 
 log "Linting $ref"

@@ -44,7 +44,7 @@ Only on `main`, after all gates pass:
 4. **publish** (`release` environment with the cosign key; no `id-token`)
    creates the index from build's digests, signs it with the key, attests
    SBOMs with the key, verifies the signatures as bootc does, and **only
-   then** moves `<ver>`, `<ver>-<date>` and `latest`.
+   then** moves `<ver>`, `<minor>-<date>` and `latest`.
 5. **attest-index** (`id-token`; no key) attests the index digest from
    publish's output and verifies it with `gh attestation verify`.
 
