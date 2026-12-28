@@ -25,6 +25,9 @@ for key in sys.argv[1:]:
 print(value if isinstance(value, str) else json.dumps(value))' "$@"
 }
 
+# Where the spare disk is mounted: empty unless the role test uses it.
+spare() { findmnt -nro TARGET "$(readlink -f /dev/disk/by-id/virtio-spare)"; }
+
 baseline() { stat -c '%i %Y' /var/lib/aide/aide.db.gz; }
 
 first_boot() {
@@ -49,6 +52,7 @@ first_boot() {
 		bash ./role.sh
 		verdict $? "role checks, offline"
 	fi
+	spare >spare-mount
 }
 
 # The published image is signed correctly, so change what the host expects
@@ -75,6 +79,11 @@ second_boot() {
 		systemctl is-active --quiet "$unit"
 		verdict $? "$unit starts by itself"
 	done
+
+	if [[ -s spare-mount ]]; then
+		[[ $(spare) == "$(<spare-mount)" ]]
+		verdict $? "data disk mounted by itself" "expected on $(<spare-mount), is on: $(spare)"
+	fi
 
 	[[ $(baseline) == "$(<aide-baseline)" ]]
 	verdict $? "AIDE baseline kept over a reboot of the same image"

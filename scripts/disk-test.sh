@@ -27,6 +27,8 @@ ovmf=/usr/share/OVMF
 cp "$ovmf/OVMF_VARS_4M.ms.fd" "$work/vars.fd"
 
 qemu-img create -q -f qcow2 -b "$disk" -F qcow2 "$work/overlay.qcow2"
+# An empty disk (/dev/disk/by-id/virtio-spare) for a role that uses a data disk.
+qemu-img create -q -f qcow2 "$work/spare.qcow2" 2G
 
 # Root can't log in (CIS), so cloud-init installs a unit that runs the checks
 # on every boot, writes to a virtio port and powers off.
@@ -82,6 +84,7 @@ boot() { # <number> <extra -netdev options>
 		-display none -monitor none -serial "file:$console" \
 		-drive "file=$work/overlay.qcow2,if=virtio" \
 		-drive "if=virtio,read-only=on,format=raw,file.driver=vvfat,file.label=cidata,file.dir=$work/seed" \
+		-drive "file=$work/spare.qcow2,if=none,id=spare" -device virtio-blk-pci,drive=spare,serial=spare \
 		-netdev "user,id=net$2" -device virtio-net-pci,netdev=net \
 		-device virtio-serial-pci -chardev "file,id=report,path=$log" \
 		-device virtserialport,chardev=report,name=disk-test ||

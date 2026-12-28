@@ -1,7 +1,9 @@
 #cloud-config
 # Example user-data for bootc-prometheus. Attach a second, empty disk for
-# data; it is formatted with the label `promdata` on first boot and
-# mounted at /var/lib/prometheus as soon as the label appears.
+# data: fs_setup formats it with the label `promdata` on first boot, and
+# var-lib-prometheus.mount mounts it on every boot. Prometheus and Alertmanager
+# don't start without it. To keep data on /var instead, leave out fs_setup, the
+# mount unit and its `enable` line.
 #
 # File groups below don't matter: the image sets gid 65534 (the containers'
 # user) on web.yml, alertmanager.yml, secrets/ and tls/ before every start.
@@ -23,6 +25,22 @@ fs_setup:
     overwrite: false
 
 write_files:
+  # --- Data disk ---
+  - path: /etc/systemd/system/var-lib-prometheus.mount
+    content: |
+      [Unit]
+      Description=Prometheus data disk
+
+      [Mount]
+      What=/dev/disk/by-label/promdata
+      Where=/var/lib/prometheus
+      Type=xfs
+      # nofail: without the disk, only the services that need it wait and fail.
+      Options=nodev,nosuid,noexec,nofail
+
+      [Install]
+      WantedBy=multi-user.target
+
   # --- Prometheus: TLS + basic auth on :9090 ---
   - path: /etc/prometheus/web.yml
     permissions: "0640"
@@ -108,4 +126,6 @@ write_files:
 
 runcmd:
   - [systemctl, daemon-reload]
-  - [systemctl, start, alertmanager.service, prometheus.service]
+  - [systemctl, enable, --now, var-lib-prometheus.mount]
+  # restart: they started before systemd knew the mount unit, on /var.
+  - [systemctl, restart, alertmanager.service, prometheus.service]

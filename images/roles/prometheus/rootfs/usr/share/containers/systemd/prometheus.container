@@ -18,6 +18,8 @@ NoNewPrivileges=true
 DropCapability=all
 Volume=/etc/prometheus:/etc/prometheus:ro,z
 Volume=/usr/share/bootc-factory/prometheus/rules:/etc/prometheus-baseline:ro
+# Quadlet adds RequiresMountsFor= for this path, so a mount unit for a data disk
+# belongs in the host's user-data: in the image, every host would need the disk.
 Volume=/var/lib/prometheus/data:/prometheus:Z
 Exec=--config.file=/etc/prometheus/prometheus.yml \
      --web.config.file=/etc/prometheus/web.yml \
