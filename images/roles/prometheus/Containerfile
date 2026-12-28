@@ -7,7 +7,6 @@ FROM ${BASE_IMAGE}
 
 LABEL org.opencontainers.image.title="bootc-prometheus" \
       org.opencontainers.image.description="Prometheus + Alertmanager on the CIS-hardened bootc-factory base" \
-      org.opencontainers.image.licenses="Apache-2.0" \
       containers.bootc="1"
 
 COPY rootfs/ /

@@ -341,7 +341,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
-          RUN_NUMBER: ${{ github.run_number }}
           WANT: ${{ steps.check.outputs.digest }}
         run: |
           echo "$GH_TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
@@ -351,7 +350,12 @@ jobs:
             --compat-auth-file ~/.docker/config.json
 
           repo="ghcr.io/${OWNER,,}/bootc-$IMAGE"
-          build_tag="$VERSION-$(date -u +%Y%m%d).$RUN_NUMBER-$ARCH"
+          # Such as 10.3.20261228.42, set by scripts/build.sh.
+          version=$(skopeo inspect --config "oci:$RUNNER_TEMP/checked-image" |
+            jq -r '.config.Labels["org.opencontainers.image.version"]')
+          [[ $version =~ ^$VERSION\.[0-9]+\.[0-9]{8}\.[0-9]+$ ]] ||
+            { echo "::error::unexpected image version '$version'"; exit 1; }
+          build_tag="$version-$ARCH"
           skopeo copy --quiet --preserve-digests --digestfile "$RUNNER_TEMP/pushed" \
             "oci:$RUNNER_TEMP/checked-image" "docker://$repo:$build_tag"
           pushed=$(<"$RUNNER_TEMP/pushed")
@@ -451,16 +455,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
-          RUN_NUMBER: ${{ github.run_number }}
           LATEST_VERSION: ${{ needs.matrix.outputs.latest }}
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
         run: |
           IMAGE_NAMESPACE="ghcr.io/${OWNER,,}"
-          BUILD_TAG="$(date -u +%Y%m%d).$RUN_NUMBER"
           LATEST=false
           [[ $VERSION == "$LATEST_VERSION" ]] && LATEST=true
-          export IMAGE_NAMESPACE BUILD_TAG LATEST
+          export IMAGE_NAMESPACE LATEST
           echo "$GH_TOKEN" | podman login ghcr.io -u "$ACTOR" --password-stdin
           echo "$GH_TOKEN" | cosign login ghcr.io -u "$ACTOR" --password-stdin
           SBOM_DIR="$RUNNER_TEMP/sboms" scripts/publish.sh "$IMAGE" "$VERSION" "$RUNNER_TEMP/digests"

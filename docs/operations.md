@@ -4,8 +4,14 @@
 
 | Image | Tags |
 |---|---|
-| `ghcr.io/curantes/bootc-base` | `9`, `10`, `latest` (= 10), `<ver>-<yyyymmdd>`, `<ver>-<yyyymmdd>.<run>` |
+| `ghcr.io/curantes/bootc-base` | `9`, `10`, `latest` (= 10), `<minor>-<yyyymmdd>`, `<minor>.<yyyymmdd>.<run>` |
 | `ghcr.io/curantes/bootc-<role>` | same scheme |
+
+Hosts follow `10`. The other tags have the form AlmaLinux uses: every build has
+its version as a tag, such as `10.3.20261228.42`, which `bootc status` shows
+too, and `10.3-20261228` is the latest build of that day. There is no `10.3` tag
+on purpose: AlmaLinux stops updating a minor release when the next one is out, so
+a host that followed it would get no more security fixes.
 
 Verify before use:
 
@@ -23,7 +29,7 @@ Download from the latest `disk-*` release and verify:
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
 cosign verify-blob --key cosign.pub \
-  --bundle bootc-prometheus-10-x86_64.qcow2.sigstore.json bootc-prometheus-10-x86_64.qcow2
+  --bundle bootc-prometheus-10.3-x86_64.qcow2.sigstore.json bootc-prometheus-10.3-x86_64.qcow2
 ```
 
 Any KVM/QEMU platform or cloud that imports qcow2 works; the image uses
@@ -33,7 +39,7 @@ seed:
 
 ```sh
 cloud-localds seed.iso docs/examples/base-user-data.yaml
-qemu-img create -f qcow2 -F qcow2 -b bootc-base-10-x86_64.qcow2 vm1.qcow2 40G
+qemu-img create -f qcow2 -F qcow2 -b bootc-base-10.3-x86_64.qcow2 vm1.qcow2 40G
 virt-install --name vm1 --memory 4096 --vcpus 2 --import \
   --disk vm1.qcow2 --disk seed.iso,device=cdrom \
   --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=yes \
@@ -98,11 +104,12 @@ systemctl mask --now bootc-fetch-apply-updates.timer     # after the reboot
 
 Mask the timer only after the reboot: each deployment has its own `/etc`.
 Without it, the next window installs the newest image again. Or follow a dated
-build instead (kept 90 days), and later return to the moving tag, unmasking the
-timer first if you masked it:
+build instead (kept 90 days; the package page lists the tags, and older builds
+have no minor release in theirs: `10-<yyyymmdd>`), and later return to the
+moving tag, unmasking the timer first if you masked it:
 
 ```sh
-bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:10-20261115
+bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:10.3-20261228
 systemctl unmask bootc-fetch-apply-updates.timer
 bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:10
 ```

@@ -7,7 +7,6 @@ FROM ${BASE_IMAGE}
 
 LABEL org.opencontainers.image.title="bootc-__ROLE__" \
       org.opencontainers.image.description="TODO" \
-      org.opencontainers.image.licenses="Apache-2.0" \
       containers.bootc="1"
 
 COPY rootfs/ /
