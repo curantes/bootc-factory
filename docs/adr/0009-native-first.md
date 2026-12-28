@@ -17,6 +17,11 @@ which CIS mounts `noexec`.
 - **In the image build:** a script only where upstream has no option. The
   table below says what would replace it.
 - CI and developer scripts never reach a host and aren't covered.
+- **Names and paths follow upstream too.** Use what the package ships (firewalld's
+  `prometheus` and `prometheus-node-exporter` services), else the path upstream
+  documents or uses in its examples, else its naming pattern. Only what exists
+  nowhere upstream is called `bootc-factory`: `/usr/share/bootc-factory/`,
+  `/usr/libexec/bootc-factory/`, our units and drop-ins.
 
 | Script | Why it exists | Goes away when |
 |---|---|---|

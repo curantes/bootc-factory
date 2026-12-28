@@ -4,7 +4,7 @@ Description=Load the embedded Alertmanager image
 
 [Image]
 # Always this name: bootc-factory-image-prune.service relies on it.
-Image=oci:/usr/lib/bootc-factory/images/alertmanager:localhost/alertmanager:embedded
+Image=oci:/usr/lib/containers-image-cache/alertmanager:localhost/alertmanager:embedded
 ImageTag=localhost/alertmanager:embedded
 
 [Quadlet]

@@ -4,7 +4,7 @@ Description=Load the embedded Prometheus image
 
 [Image]
 # Always this name: bootc-factory-image-prune.service relies on it.
-Image=oci:/usr/lib/bootc-factory/images/prometheus:localhost/prometheus:embedded
+Image=oci:/usr/lib/containers-image-cache/prometheus:localhost/prometheus:embedded
 ImageTag=localhost/prometheus:embedded
 
 [Quadlet]

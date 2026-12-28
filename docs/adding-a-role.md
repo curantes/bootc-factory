@@ -34,8 +34,9 @@ and ADR 0010):
    `Image=<app>.image` and `Pull=never`. The host loads the image at boot; no
    registry access or signature-policy entry is needed. Don't use
    `bound-images.d`: lint rejects it.
-3. Open ports with a firewalld service file in `rootfs/usr/lib/firewalld/services/`
-   and `firewall-offline-cmd --add-service=…` in the Containerfile.
+3. Open ports with `firewall-offline-cmd --add-service=…` in the Containerfile.
+   Use firewalld's own service if it has one (`firewall-cmd --get-services`),
+   else add a file in `rootfs/usr/lib/firewalld/services/`.
 4. Put secrets and per-host config in cloud-init, never in the image. Gate the
    unit with `ConditionPathExists=` on its config.
 

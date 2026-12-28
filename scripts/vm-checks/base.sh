@@ -35,6 +35,9 @@ check "core services active"
 for u in sshd firewalld auditd; do
 	systemctl is-active --quiet "$u" || fail "$u not active"
 done
+# firewalld stays active when it can't load its configuration (a zone that names
+# an unknown service is enough), but then ignores all of /etc/firewalld.
+[[ $(firewall-cmd --state 2>&1) == running ]] || fail "firewalld could not load its configuration"
 
 check "update policy"
 timer=bootc-fetch-apply-updates.timer
@@ -97,5 +100,8 @@ if [[ -z $up ]]; then
 	journalctl -b -u node-exporter.service --no-pager | tail -30
 	fail "node_exporter does not answer"
 fi
+# docs/examples/base-user-data.yaml opens the port with firewalld's own service.
+[[ $(firewall-cmd --permanent --service=prometheus-node-exporter --get-ports) == 9100/tcp ]] ||
+	fail "firewalld has no prometheus-node-exporter service for 9100/tcp"
 
 echo "base checks passed"
