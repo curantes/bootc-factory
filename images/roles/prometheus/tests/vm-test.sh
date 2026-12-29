@@ -72,6 +72,14 @@ ready https://localhost:9090/-/ready || { journalctl -u prometheus --no-pager | 
 ready https://localhost:9093/-/ready || { journalctl -u alertmanager --no-pager | tail -50; exit 1; }
 echo "prometheus and alertmanager are ready"
 
+# rule_files is a glob: Prometheus starts without a word if it matches nothing.
+rules=$(curl -fsk https://localhost:9090/api/v1/rules) || { echo "can't list the alert rules"; exit 1; }
+for f in /usr/share/prometheus/rules/*.yml; do
+	grep -qF "\"/etc/prometheus-baseline/${f##*/}\"" <<<"$rules" ||
+		{ echo "alert rules not loaded: $f"; exit 1; }
+done
+echo "the image's alert rules are loaded"
+
 code=$(curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost:9090/api/v1/admin/tsdb/snapshot)
 [[ $code != 200 ]] || { echo "admin API is enabled"; exit 1; }
 echo "admin API disabled (HTTP $code)"
