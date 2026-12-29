@@ -62,6 +62,17 @@ else
 	args=(--build-arg "BASE_IMAGE=$base" -f "images/roles/$name/Containerfile" "images/roles/$name")
 fi
 
+# What the last build step (finalize) needs, mounted into the build and not
+# copied: none of it belongs on a host.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+factory=$tmp/factory
+mkdir "$factory"
+cp lib/factory/finalize "$factory/"
+echo "bootc-$name" >"$factory/image-id"
+cis_unselect "$name" exception >"$factory/cis-unselect"
+args=(--build-context "factory=$factory" "${args[@]}")
+
 log "Building $raw"
 "${PODMAN[@]}" build --pull="$pull" -t "$raw" "${args[@]}"
 if [[ $name != base ]]; then
@@ -109,8 +120,8 @@ snapshot() {
 		\( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp \) -prune -o \
 		\( -type d -o -type f \) -printf '%m %U %G %p\n'
 }
-fixdir=$(mktemp -d)
-trap 'rm -rf "$fixdir"' EXIT
+fixdir=$tmp/fix
+mkdir "$fixdir"
 snapshot "$raw" >"$fixdir/before"
 snapshot "$chunked" >"$fixdir/after"
 python3 -I "$REPO_ROOT/scripts/metadata-fix.py" "$fixdir/before" "$fixdir/after" >"$fixdir/fix.sh"

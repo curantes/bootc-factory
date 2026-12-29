@@ -74,6 +74,12 @@ sshd -T 2>/dev/null | grep -qx 'permitrootlogin no' || fail "PermitRootLogin is 
 check "CIS tailoring present"
 test -s /usr/share/bootc-factory/cis-host-tailoring.xml || fail "host tailoring missing"
 
+check "no build-time files (ADR 0009)"
+extra=$(find /usr/libexec/bootc-factory /usr/share/bootc-factory -mindepth 1 -maxdepth 1 \
+	! -name app-images.d ! -name cis-host-tailoring.xml 2>/dev/null || true)
+[[ -z $extra ]] || fail "not needed on a host: $extra"
+grep -q '^IMAGE_ID=bootc-' /etc/os-release || fail "os-release has no IMAGE_ID"
+
 check "AIDE uses one worker (more hang or corrupt the database, aide#231)"
 [[ $(grep -E '^num_workers' /etc/aide.conf) == num_workers=1 ]] || fail "num_workers in /etc/aide.conf"
 

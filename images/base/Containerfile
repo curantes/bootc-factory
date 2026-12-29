@@ -1,8 +1,9 @@
 # bootc-factory base image: AlmaLinux bootc + CIS Level 2 Server hardening.
 #
-# Build context is the REPOSITORY ROOT (it needs lib/ and keys/).
+# Build context is the REPOSITORY ROOT (it needs keys/).
 # Use `just build base <version>` or scripts/build.sh; both pass the
-# digest-pinned upstream image from images/base/upstream.env.
+# digest-pinned upstream image from images/base/upstream.env and the `factory`
+# context that the last step mounts.
 ARG UPSTREAM_IMAGE
 FROM ${UPSTREAM_IMAGE}
 
@@ -10,11 +11,9 @@ LABEL org.opencontainers.image.title="bootc-base" \
       org.opencontainers.image.description="CIS Level 2 Server hardened AlmaLinux bootc base image" \
       containers.bootc="1"
 
-COPY lib/factory/ /usr/libexec/bootc-factory/
 # The keys that etc/containers/policy.json (rootfs) refers to.
 COPY keys/*.pub /etc/pki/containers/bootc-factory/
 COPY images/base/rootfs/ /
-COPY images/base/cis-exceptions.txt /usr/share/bootc-factory/cis-exceptions.d/00-base.txt
 
 # The upgrade picks up errata published after the upstream image was built.
 RUN dnf -y upgrade --refresh \
@@ -54,4 +53,4 @@ RUN mkdir -p /usr/lib/systemd/system/default.target.wants \
       tmp.mount
 
 # Must be the last instruction of every image (base and roles).
-RUN /usr/libexec/bootc-factory/finalize
+RUN --mount=type=bind,from=factory,target=/run/factory bash /run/factory/finalize

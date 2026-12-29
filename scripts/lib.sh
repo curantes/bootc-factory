@@ -140,6 +140,14 @@ app_images() {
 		'cat /usr/share/bootc-factory/app-images.d/*.env' | sed -n 's/^[A-Z0-9_]*=//p' | sort -u
 }
 
+# Print autotailor's --unselect options (one per line) for the CIS exceptions of
+# image $1 whose kind matches the regex $2. A role also gets the base's.
+cis_unselect() {
+	local files=(images/base/cis-exceptions.txt)
+	[[ $1 == base ]] || files+=("$(image_dir "$1")/cis-exceptions.txt")
+	awk -v kinds="^($2)\$" '$1 ~ kinds { print "--unselect=" $2 }' "${files[@]}"
+}
+
 image_dir() {
 	if [[ $1 == base ]]; then echo images/base; else echo "images/roles/$1"; fi
 }

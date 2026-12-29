@@ -23,7 +23,8 @@ echo "--- unit tests"
 run python3 -I -m unittest discover -s tests
 
 echo "--- CIS exception files"
-# The build itself fails on rule ids that the SCAP datastream doesn't have.
+# The build (exception) and the CIS gate (deploy-time) fail on rule ids that the
+# SCAP datastream doesn't have.
 awk '/^[[:space:]]*(#|$)/ { next }
 	$1 !~ /^(exception|deploy-time)$/ || $2 !~ /^[A-Za-z0-9_.-]+$/ || NF < 3 {
 		print FILENAME ":" FNR ": expected: <exception|deploy-time> <rule> <reason>"; bad = 1
@@ -31,14 +32,16 @@ awk '/^[[:space:]]*(#|$)/ { next }
 	END { exit bad }' images/base/cis-exceptions.txt images/roles/*/cis-exceptions.txt || rc=1
 
 echo "--- role metadata"
+finalize="RUN --mount=type=bind,from=factory,target=/run/factory bash /run/factory/finalize"
 for r in images/roles/*/; do
 	n=$(basename "$r")
 	[[ $n == _* ]] && continue
 	[[ -f $r/.containerignore ]] || { echo "$r: missing .containerignore"; rc=1; }
 	[[ $(yq '.name' "$r/role.yaml") == "$n" ]] || { echo "$r/role.yaml: name must be '$n'"; rc=1; }
-	grep -q 'bootc-factory/finalize' "$r/Containerfile" || { echo "$r/Containerfile: must end with finalize"; rc=1; }
-	[[ $(grep -v '^\s*$' "$r/Containerfile" | tail -1) == *finalize* ]] ||
-		{ echo "$r/Containerfile: finalize must be the LAST instruction"; rc=1; }
+done
+for f in images/base/Containerfile images/roles/*/Containerfile; do
+	[[ $(grep -v '^\s*$' "$f" | tail -1) == "$finalize" ]] ||
+		{ echo "$f: the LAST instruction must be: $finalize"; rc=1; }
 done
 
 echo "--- app images are embedded, not bound"

@@ -19,9 +19,15 @@ which CIS mounts `noexec`.
 - CI and developer scripts never reach a host and aren't covered.
 - **Names and paths follow upstream too.** Use what the package ships (firewalld's
   `prometheus` and `prometheus-node-exporter` services), else the path upstream
-  documents or uses in its examples, else its naming pattern. Only what exists
-  nowhere upstream is called `bootc-factory`: `/usr/share/bootc-factory/`,
-  `/usr/libexec/bootc-factory/`, our units and drop-ins.
+  documents or uses in its examples, else its naming pattern. An app's files
+  carry the app's name (`tmpfiles.d/prometheus.conf`,
+  `/usr/share/prometheus/rules/`). Only what belongs to the image itself is
+  called `bootc-factory`: `/usr/share/bootc-factory/`, our units and drop-ins.
+- **Build inputs stay out of the image.** The build mounts `finalize` and the
+  CIS exceptions from a build context (`scripts/build.sh`). In
+  `/usr/share/bootc-factory/` stays only what is used later: the host tailoring
+  for scans, and the app image pins, because a role can be built on an older
+  base than the repository describes, and the SBOM must list what is in it.
 
 | Script | Why it exists | Goes away when |
 |---|---|---|
@@ -34,7 +40,9 @@ signature enforcement by bootc's install config
 `base-setup` by Containerfile steps, the generated signature policy by a static
 `policy.json`, and our tailoring generator by `autotailor` (openscap-utils).
 On 2026-12-28: `load-images` and `embed-images` by Quadlet `.image` units and
-`skopeo` ([0010](0010-app-images-with-quadlet-image-units.md)).
+`skopeo` ([0010](0010-app-images-with-quadlet-image-units.md)). On 2026-12-29:
+`finalize` and the CIS exceptions left the image, and the `role` file became
+`IMAGE_ID` in `os-release`.
 
 ## Consequences
 

@@ -23,7 +23,7 @@ Exec=--config.file=/etc/alertmanager/alertmanager.yml \
      --cluster.listen-address=
 
 [Service]
-ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/bootc-prometheus.conf
+ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/prometheus.conf
 ExecReload=/usr/bin/podman kill --signal HUP alertmanager
 Restart=on-failure
 
