@@ -15,7 +15,7 @@ ReadOnly=true
 NoNewPrivileges=true
 DropCapability=all
 Volume=/etc/prometheus:/etc/prometheus:ro,z
-Volume=/usr/share/bootc-factory/prometheus/rules:/etc/prometheus-baseline:ro
+Volume=/usr/share/prometheus/rules:/etc/prometheus-baseline:ro
 # Quadlet adds RequiresMountsFor= for this path, so a mount unit for a data disk
 # belongs in the host's user-data: in the image, every host would need the disk.
 Volume=/var/lib/prometheus/data:/prometheus:Z
@@ -26,7 +26,7 @@ Exec=--config.file=/etc/prometheus/prometheus.yml \
      --storage.tsdb.retention.time=30d
 
 [Service]
-ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/bootc-prometheus.conf
+ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/prometheus.conf
 ExecReload=/usr/bin/podman kill --signal HUP prometheus
 Restart=on-failure
 

@@ -9,7 +9,8 @@
 #                      arguments, running services, live sysctl values).
 #                      Skipped by the CI gate; on-host scans check it.
 #   rule  Short SSG rule id (without xccdf_org.ssgproject.content_rule_).
-#         The build fails on an id that the datastream doesn't have.
+#         An id that the datastream doesn't have fails the build (exception) or
+#         the CI gate (deploy-time).
 #   reason  Mandatory free text.
 #
 # Every change to this file needs a CODEOWNERS security review.

@@ -13,7 +13,12 @@ ver=${2:?usage: oscap-gate.sh <image> <version>}
 ref=$(local_ref "$name" "$ver")
 out=$(outdir "$name" "$ver")
 
-log "OpenSCAP evaluation of $ref"
+# Made here, not in the build: hosts have no use for it. autotailor fails on a
+# rule id that the datastream doesn't have.
+unselect=$(cis_unselect "$name" 'exception|deploy-time')
+mapfile -t unselect <<<"$unselect"
+
+log "OpenSCAP evaluation of $ref (${#unselect[@]} rules deselected)"
 # Results are written inside the container and streamed out as a tar: a
 # bind-mounted output directory owned by a host user would itself fail
 # no_files_or_dirs_unowned_by_user / _ungroupowned.
@@ -23,9 +28,14 @@ log "OpenSCAP evaluation of $ref"
 	mkdir -p /out
 	. /etc/os-release
 	ds=/usr/share/xml/scap/ssg/content/ssg-almalinux${VERSION_ID%%.*}-ds.xml
+	autotailor "$@" \
+		--title "CIS Level 2 - Server (bootc-factory, gate)" \
+		--tailored-profile-id xccdf_io.github.bootc-factory_profile_cis_gate \
+		--output /tmp/cis-gate-tailoring.xml \
+		"$ds" cis >&2 || exit 1 # stdout is the tar
 	oscap xccdf eval \
 		--profile xccdf_io.github.bootc-factory_profile_cis_gate \
-		--tailoring-file /usr/share/bootc-factory/cis-gate-tailoring.xml \
+		--tailoring-file /tmp/cis-gate-tailoring.xml \
 		--results /out/oscap-results.xml \
 		--results-arf /out/oscap-arf.xml \
 		--report /out/oscap-report.html \
@@ -35,6 +45,6 @@ log "OpenSCAP evaluation of $ref"
 	if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then tail -50 /out/oscap.log >&2; exit "$rc"; fi
 	# Archive the files, not ".": extracting a "." entry over an existing
 	# directory fails with newer GNU tar ("Cannot unlink: Invalid argument").
-	cd /out && tar -cf - -- *' | tar -xf - -C "$out"
+	cd /out && tar -cf - -- *' oscap-gate "${unselect[@]}" | tar -xf - -C "$out"
 
 python3 -I "$REPO_ROOT/scripts/oscap-summary.py" "$out/oscap-results.xml" "$name $ver $ARCH"

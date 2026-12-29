@@ -16,8 +16,8 @@ This copies `images/roles/_template` to `images/roles/grafana`:
 | File | Purpose |
 |---|---|
 | `role.yaml` | name, description, optional `versions` subset, `boot_test` |
-| `Containerfile` | `FROM ${BASE_IMAGE}`; **must end with** `RUN /usr/libexec/bootc-factory/finalize` |
-| `rootfs/` | copied to `/` in the image (`usr/share/bootc-factory/role` records the role name) |
+| `Containerfile` | `FROM ${BASE_IMAGE}`; **must end with** the `RUN --mount=… finalize` line of the template (lint checks it) |
+| `rootfs/` | copied to `/` in the image; the build sets `IMAGE_ID=bootc-<role>` in `os-release` |
 | `cis-exceptions.txt` | role-specific CIS exceptions (normally empty) |
 | `tests/vm-test.sh` | assertions run as root inside the booted VM |
 
@@ -37,7 +37,9 @@ and ADR 0010):
 3. Open ports with `firewall-offline-cmd --add-service=…` in the Containerfile.
    Use firewalld's own service if it has one (`firewall-cmd --get-services`),
    else add a file in `rootfs/usr/lib/firewalld/services/`.
-4. Put secrets and per-host config in cloud-init, never in the image. Gate the
+4. Name an app's files after the app, like `tmpfiles.d/<app>.conf` or
+   `/usr/share/<app>/` (ADR 0009).
+5. Put secrets and per-host config in cloud-init, never in the image. Gate the
    unit with `ConditionPathExists=` on its config.
 
 RPMs from the AlmaLinux repos are fine too: `RUN dnf -y install …`.

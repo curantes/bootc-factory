@@ -1,12 +1,15 @@
 #!/usr/bin/bash
-# Final build step of EVERY image (base and roles):
+# Final build step of EVERY image (base and roles). scripts/build.sh puts it in
+# the `factory` build context, which is only mounted, so nothing of it stays in
+# the image:
 #   1. embed the app images pinned in app-images.d
-#   2. generate CIS tailoring from all cis-exceptions.d files
+#   2. generate the CIS tailoring from the cis-exceptions.txt files
 #   3. (re-)apply CIS Level 2 Server hardening with oscap-im, so packages a
 #      role added cannot silently undo the base hardening
-#   4. stamp the image version, clean up and lint
+#   4. stamp the image id and version, clean up and lint
 set -euo pipefail
 
+factory=$(dirname "$0")
 share=/usr/share/bootc-factory
 
 # shellcheck source=/dev/null
@@ -37,24 +40,16 @@ for ref in $pins; do
 	setfattr -n user.component -v "app-$app" "$layout"
 done
 
-echo "==> Generating CIS tailoring files"
-# tailor <name> <kinds>: the CIS profile without the exceptions of these
-# kinds. autotailor fails on a rule id that the datastream doesn't have.
-tailor() {
-	local rules
-	rules=$(awk -v kinds="^($2)\$" '$1 ~ kinds { print "--unselect=" $2 }' "$share"/cis-exceptions.d/*.txt)
-	# shellcheck disable=SC2086 # one option per word
-	autotailor $rules \
-		--title "CIS Level 2 - Server (bootc-factory, $1)" \
-		--tailored-profile-id "xccdf_io.github.bootc-factory_profile_cis_$1" \
-		--output "$share/cis-$1-tailoring.xml" \
-		"$ds" cis
-	echo "$1: $(wc -w <<<"$rules") rules deselected"
-}
-# host: CIS minus accepted risks. Used to remediate (here) and to scan hosts.
-# gate: additionally skips deploy-time rules a container cannot evaluate (CI).
-tailor host 'exception'
-tailor gate 'exception|deploy-time'
+echo "==> Generating the CIS tailoring file"
+# The CIS profile minus accepted risks: used to remediate here and to scan hosts.
+# autotailor fails on a rule id that the datastream doesn't have.
+mapfile -t unselect <"$factory/cis-unselect"
+autotailor "${unselect[@]}" \
+	--title "CIS Level 2 - Server (bootc-factory, host)" \
+	--tailored-profile-id xccdf_io.github.bootc-factory_profile_cis_host \
+	--output "$share/cis-host-tailoring.xml" \
+	"$ds" cis
+echo "${#unselect[@]} rules deselected"
 
 echo "==> Applying CIS Level 2 Server hardening (oscap-im)"
 # Check for the tool, not the openscap version: EL9 ships oscap-im with
@@ -83,11 +78,12 @@ for arg in '"audit=1"' '"audit_backlog_limit='; do
 done
 rm -f "$kargs/10-audit.toml" "$kargs/10-audit_backlog_limit.toml"
 
-echo "==> Stamping the image version"
-# Unique per build: bootc-factory-aide-baseline.service compares it. A role
-# replaces the value it inherits from the base.
-sed -i '/^IMAGE_VERSION=/d' /usr/lib/os-release
-echo "IMAGE_VERSION=$(date -u +%Y%m%d%H%M%S)" >>/usr/lib/os-release
+echo "==> Stamping the image id and version"
+# The version is unique per build: bootc-factory-aide-baseline.service compares
+# it. A role replaces the values it inherits from the base.
+sed -i '/^IMAGE_\(ID\|VERSION\)=/d' /usr/lib/os-release
+printf '%s\n' "IMAGE_ID=$(<"$factory/image-id")" \
+	"IMAGE_VERSION=$(date -u +%Y%m%d%H%M%S)" >>/usr/lib/os-release
 
 echo "==> Cleaning up"
 dnf clean all
