@@ -48,9 +48,6 @@ jobs:
   build:
     needs: plan
     name: qcow2 ${{ matrix.image }} ${{ matrix.version }} ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    environment: release
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -59,100 +56,14 @@ jobs:
       packages: read
       id-token: write
       attestations: write
-    env:
-      IMAGE: ${{ matrix.image }}
-      VERSION: ${{ matrix.version }}
-      ARCH: ${{ matrix.arch }}
-    steps:
-      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        with:
-          cosign-release: v2.6.6
-      - name: Set up runner
-        run: |
-          features=(disk-image)
-          [[ $ARCH != amd64 ]] || features+=(disk-test) # arm64 runners have no KVM
-          scripts/ci-setup.sh "${features[@]}"
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
-
-      - name: Resolve and verify the published image
-        id: ref
-        env:
-          OWNER: ${{ github.repository_owner }}
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          echo "$GH_TOKEN" | sudo env -u XDG_RUNTIME_DIR podman login ghcr.io -u "$ACTOR" --password-stdin
-          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
-          echo "$GH_TOKEN" | cosign login ghcr.io -u "$ACTOR" --password-stdin
-          repo="ghcr.io/${OWNER,,}/bootc-$IMAGE"
-          digest=$(skopeo inspect --raw "docker://$repo:$VERSION" | sha256sum | cut -d' ' -f1)
-          # Verified the way bootc does (containers/image policy, our key).
-          scripts/verify-image.sh "$repo@sha256:$digest"
-          echo "Verified $repo@sha256:$digest"
-          # Install exactly that digest; installed systems follow the tag.
-          ref="$repo:$VERSION@sha256:$digest"
-          echo "ref=$ref" >>"$GITHUB_OUTPUT"
-          # The file is one build, so its name has the minor release (10.3).
-          release=$(skopeo inspect --config "docker://$repo@sha256:$digest" |
-            jq -r '.config.Labels["redhat.version-id"]')
-          [[ $release =~ ^$VERSION\.[0-9]+$ ]] ||
-            { echo "::error::$repo@sha256:$digest has no minor release: redhat.version-id is '$release'"; exit 1; }
-          echo "release=$release" >>"$GITHUB_OUTPUT"
-
-      - name: Build qcow2
-        env:
-          REF: ${{ steps.ref.outputs.ref }}
-          RELEASE: ${{ steps.ref.outputs.release }}
-        run: |
-          mkdir -p dist
-          name="bootc-$IMAGE-$RELEASE-$(uname -m).qcow2"
-          scripts/disk-image.sh "$REF" "dist/$name"
-          echo "NAME=$name" >>"$GITHUB_ENV"
-
-      # osbuild only reports "permission denied"; the kernel log says who denied.
-      - name: Show AppArmor denials
-        if: failure()
-        run: |
-          denials=$({
-            sudo dmesg
-            sudo journalctl --boot --no-pager
-            sudo cat /var/log/audit/audit.log
-          } 2>/dev/null | grep -ao 'apparmor="DENIED".*' |
-            sed -E 's/ pid=[0-9]+//' | sort | uniq -c | sort -rn | head -n 100 || true)
-          echo "${denials:-No AppArmor denials logged}"
-
-      # Boots an overlay of the disk; the file that gets signed isn't changed.
-      - name: Install test
-        if: matrix.arch == 'amd64'
-        timeout-minutes: 25 # leaves the job time to sign and upload
-        run: scripts/disk-test.sh "$IMAGE" "$VERSION" "dist/$NAME"
-
-      - name: Sign (cosign key)
-        env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
-          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-        run: |
-          cosign sign-blob --yes --key env://COSIGN_PRIVATE_KEY \
-            --bundle "dist/$NAME.sigstore.json" "dist/$NAME"
-          sha256sum "dist/$NAME" | sed 's#dist/##' >"dist/$NAME.sha256"
-
-      - name: Attest build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: dist/${{ env.NAME }}
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: disk-${{ matrix.image }}-${{ matrix.version }}-${{ matrix.arch }}
-          path: dist/
-          retention-days: 3
-          compression-level: 0
+    uses: ./.github/workflows/_disk-image.yml
+    # For the cosign key in the `release` environment, as in ci.yml.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      image: ${{ matrix.image }}
+      version: ${{ matrix.version }}
+      arch: ${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
 
   release:
     needs: [plan, build]
@@ -167,21 +78,44 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: keys
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.6.6
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: disk-*
+          pattern: "{disk,signature}-*"
           path: dist
           merge-multiple: true
+      # Any job in the run can write artifacts: release exactly the planned
+      # disks, as signed in this run (manifests from _disk-image.yml).
+      - name: Verify the signatures
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          verify() { cosign verify-blob --key keys/cosign.pub --bundle "$1.sigstore.json" "$1"; }
+          mkdir release
+          for manifest in dist/*.manifest; do
+            verify "$manifest"
+            read -r run sha256 name <"$manifest"
+            [[ $run == "$GITHUB_RUN_ID" && $manifest == "dist/$name.manifest" ]] ||
+              { echo "::error::$manifest is for $name of run $run"; exit 1; }
+            echo "$sha256  dist/$name" | sha256sum --check --strict
+            verify "dist/$name"
+            mv "dist/$name" "dist/$name.sigstore.json" release/
+          done
+          disks=(release/*.qcow2)
+          planned=$(jq '.include | length' <<<"$MATRIX")
+          ((${#disks[@]} == planned)) ||
+            { echo "::error::${#disks[@]} signed disks, $planned planned"; exit 1; }
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
-          cp keys/cosign.pub dist/
-          cd dist
-          cat ./*.sha256 >SHA256SUMS
-          rm -f ./*.sha256
+          cp keys/cosign.pub release/
+          cd release
+          sha256sum -- *.qcow2 >SHA256SUMS
           {
             echo "Generic KVM/QEMU cloud images (qcow2, cloud-init) built from the signed images in this repository."
             echo

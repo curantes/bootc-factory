@@ -1,0 +1,188 @@
+# Reusable workflow: build, test, sign and attest ONE qcow2 disk image.
+#
+# As in _image.yml, third-party code never shares a job with the signing key:
+#   build   runs image-builder (privileged) and boots the disk. Read-only token.
+#           Hands the disk on as an artifact and its SHA256 as a job output.
+#   sign    checks the artifact against that SHA256 and signs it. The key
+#           (release environment, main only); no id-token, no repository code.
+#   attest  build provenance for that SHA256. id-token; no key, no disk.
+name: disk-image
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: "base or a role name"
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      arch:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      name: ${{ steps.disk.outputs.name }}
+      sha256: ${{ steps.disk.outputs.sha256 }}
+    env:
+      IMAGE: ${{ inputs.image }}
+      VERSION: ${{ inputs.version }}
+      ARCH: ${{ inputs.arch }}
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up runner
+        run: |
+          features=(disk-image)
+          [[ $ARCH != amd64 ]] || features+=(disk-test) # arm64 runners have no KVM
+          scripts/ci-setup.sh "${features[@]}"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Resolve and verify the published image
+        id: ref
+        env:
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$GH_TOKEN" | sudo env -u XDG_RUNTIME_DIR podman login ghcr.io -u "$ACTOR" --password-stdin
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
+          repo="ghcr.io/${OWNER,,}/bootc-$IMAGE"
+          digest=$(skopeo inspect --raw "docker://$repo:$VERSION" | sha256sum | cut -d' ' -f1)
+          # Verified the way bootc does (containers/image policy, our key).
+          scripts/verify-image.sh "$repo@sha256:$digest"
+          echo "Verified $repo@sha256:$digest"
+          # Install exactly that digest; installed systems follow the tag.
+          ref="$repo:$VERSION@sha256:$digest"
+          echo "ref=$ref" >>"$GITHUB_OUTPUT"
+          # The file is one build, so its name has the minor release (10.3).
+          release=$(skopeo inspect --config "docker://$repo@sha256:$digest" |
+            jq -r '.config.Labels["redhat.version-id"]')
+          [[ $release =~ ^$VERSION\.[0-9]+$ ]] ||
+            { echo "::error::$repo@sha256:$digest has no minor release: redhat.version-id is '$release'"; exit 1; }
+          echo "release=$release" >>"$GITHUB_OUTPUT"
+
+      - name: Build qcow2
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+          RELEASE: ${{ steps.ref.outputs.release }}
+        run: |
+          mkdir -p dist
+          name="bootc-$IMAGE-$RELEASE-$(uname -m).qcow2"
+          scripts/disk-image.sh "$REF" "dist/$name"
+          echo "NAME=$name" >>"$GITHUB_ENV"
+
+      # osbuild only reports "permission denied"; the kernel log says who denied.
+      - name: Show AppArmor denials
+        if: failure()
+        run: |
+          denials=$({
+            sudo dmesg
+            sudo journalctl --boot --no-pager
+            sudo cat /var/log/audit/audit.log
+          } 2>/dev/null | grep -ao 'apparmor="DENIED".*' |
+            sed -E 's/ pid=[0-9]+//' | sort | uniq -c | sort -rn | head -n 100 || true)
+          echo "${denials:-No AppArmor denials logged}"
+
+      # Boots an overlay of the disk; the file that gets signed isn't changed.
+      - name: Install test
+        if: inputs.arch == 'amd64'
+        timeout-minutes: 25 # leaves the job time to upload
+        run: scripts/disk-test.sh "$IMAGE" "$VERSION" "dist/$NAME"
+
+      - name: Hash the tested disk
+        id: disk
+        run: |
+          echo "name=$NAME" >>"$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum <"dist/$NAME" | cut -d' ' -f1)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: disk-${{ inputs.image }}-${{ inputs.version }}-${{ inputs.arch }}
+          path: dist/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    # Holds COSIGN_PRIVATE_KEY / COSIGN_PASSWORD; deployable from main only.
+    environment: release
+    permissions: {}
+    env:
+      IMAGE: ${{ inputs.image }}
+      VERSION: ${{ inputs.version }}
+      NAME: ${{ needs.build.outputs.name }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
+    steps:
+      # No checkout: nothing from the repository runs here.
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.6.6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: disk-${{ inputs.image }}-${{ inputs.version }}-${{ inputs.arch }}
+          path: dist
+      - name: Check the disk against the build job's outputs
+        run: |
+          [[ $NAME =~ ^bootc-$IMAGE-$VERSION\.[0-9]+-(x86_64|aarch64)\.qcow2$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] ||
+            { echo "::error::bad outputs from the build job: '$NAME' '$SHA256'"; exit 1; }
+          echo "$SHA256  dist/$NAME" | sha256sum --check --strict
+          mkdir signature
+      - name: Sign (cosign key)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          # A disk's signature covers neither its name nor its age. The release
+          # job reads those from this manifest, which isn't published.
+          echo "$GITHUB_RUN_ID $SHA256 $NAME" >"signature/$NAME.manifest"
+          cosign sign-blob --yes --key env://COSIGN_PRIVATE_KEY \
+            --bundle "signature/$NAME.manifest.sigstore.json" "signature/$NAME.manifest"
+          cosign sign-blob --yes --key env://COSIGN_PRIVATE_KEY \
+            --bundle "signature/$NAME.sigstore.json" "dist/$NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-${{ inputs.image }}-${{ inputs.version }}-${{ inputs.arch }}
+          path: signature/
+          retention-days: 3
+          if-no-files-found: error
+
+  attest:
+    needs: [build, sign]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ needs.build.outputs.name }}
+          subject-digest: sha256:${{ needs.build.outputs.sha256 }}

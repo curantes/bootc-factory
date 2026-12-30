@@ -130,6 +130,8 @@ def check_pair(old, new):
                 return f"tag change {a['ver']} -> {b['ver']} is not semver"
             if va.groups()[:2] != vb.groups()[:2]:
                 return f"{a['ver']} -> {b['ver']} is more than a patch"
+            if int(vb[3]) < int(va[3]):
+                return f"{a['ver']} -> {b['ver']} is a downgrade"
         return None
     return "not a version or digest line"
 

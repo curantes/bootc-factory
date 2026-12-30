@@ -65,6 +65,11 @@ class Pairs(unittest.TestCase):
     def test_minor_bump_needs_review(self):
         self.assertIn("more than a patch", pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.17.0@{D2}"))
 
+    def test_downgrade_needs_review(self):
+        line = f"PROMETHEUS=quay.io/p/prometheus:v3.16.{{}}@{D1}"
+        self.assertIn("downgrade", pg.check_pair(line.format(10), line.format(9)))
+        self.assertIsNone(pg.check_pair(line.format(9), line.format(10)))
+
     def test_image_swap_needs_review(self):
         self.assertIn("more than a version", pg.check_pair(f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=evil.io/p/prometheus:v3.16.1@{D2}"))
 
