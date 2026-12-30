@@ -74,9 +74,9 @@ class Pairs(unittest.TestCase):
         self.assertIn("not semver", pg.check_pair(old, old.replace(":10@", ":11@")))
 
     def test_gate_tools_always_reviewed(self):
-        for key in ("TRIVY_IMAGE", "IMAGE_BUILDER_IMAGE"):
+        for key in ("TRIVY_IMAGE", "IMAGE_BUILDER_IMAGE", "SYFT_IMAGE"):
             old = f"{key}=ghcr.io/x/y:v1.0.0@{D1}"
-            self.assertIn("gate tool", pg.check_pair(old, old.replace(D1, D2)))
+            self.assertIn("always reviewed", pg.check_pair(old, old.replace(D1, D2)))
 
     def test_tool_version(self):
         self.assertIsNone(pg.check_pair("ACTIONLINT_VERSION=v1.7.12", "ACTIONLINT_VERSION=v1.7.13"))
@@ -118,6 +118,15 @@ class Files(unittest.TestCase):
     def test_allowed_bump(self):
         f = file(PINS, (f"PROMETHEUS=quay.io/p/prometheus:v3.16.0@{D1}", f"PROMETHEUS=quay.io/p/prometheus:v3.16.1@{D2}"))
         self.assertEqual(pg.check_files([f]), [])
+
+    def test_hidden_line_separators(self):
+        # str.splitlines() splits at all of these, Git and bash at none.
+        old = f"FOO_IMAGE=quay.io/p/foo:v1.0.0@{D1}"
+        for sep in "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+            for tail in ("; echo injected", ""):
+                with self.subTest(sep=sep, tail=tail):
+                    f = file("scripts/lib.sh", (old, old.replace(D1, D2) + sep + tail))
+                    self.assertIn("control or invisible", pg.check_files([f])[0])
 
     def test_protected_and_unlisted(self):
         reasons = pg.check_files([

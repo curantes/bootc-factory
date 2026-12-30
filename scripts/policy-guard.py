@@ -45,8 +45,9 @@ PROTECTED = [
     "factory.yaml",
 ]
 # Lines whose change always needs an approval: images that run inside the
-# gates (a compromised one could make a gate lie). Matches .github/renovate.json5.
-REVIEW_ONLY = re.compile(r"^(TRIVY_IMAGE|IMAGE_BUILDER_IMAGE)=")
+# gates or write the SBOM we sign (a compromised one could make either lie).
+# Matches .github/renovate.json5.
+REVIEW_ONLY = re.compile(r"^(TRIVY_IMAGE|IMAGE_BUILDER_IMAGE|SYFT_IMAGE)=")
 
 # Changed lines Renovate may produce. A removed/added line pair passes when
 # both match the same shape and differ only in the named "ver"/"pin" parts.
@@ -93,7 +94,9 @@ def line_pairs(patch):
         added.clear()
         return None
 
-    for line in patch.splitlines():
+    # Not splitlines(): it also splits at \f, \r, U+2028 and others, which Git
+    # keeps inside a line. The rest of the line would pass as context, unchecked.
+    for line in patch.split("\n"):
         if line.startswith("\\"):  # "\ No newline at end of file"
             continue
         if line.startswith("-"):
@@ -111,7 +114,9 @@ def line_pairs(patch):
 def check_pair(old, new):
     """None if old -> new is a pin or patch bump, else the reason it isn't."""
     if REVIEW_ONLY.match(old) or REVIEW_ONLY.match(new):
-        return "gate tool image (always reviewed)"
+        return "gate or SBOM tool image (always reviewed)"
+    if not new.isprintable():
+        return "control or invisible characters"
     for shape in SHAPES:
         a, b = shape.match(old), shape.match(new)
         if not (a and b):
