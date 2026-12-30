@@ -14,6 +14,12 @@ Date: 2026-11-15 · Status: accepted
 - Disk layout (`disk/qcow2.toml`): LVM with separate `/var`, `/var/log`,
   `/var/log/audit`, `/var/tmp`; free VG space for growth.
 - Only images whose container signature verifies are converted.
+- image-builder runs privileged and the disk is booted for a test, so a job
+  without credentials does both. Separate jobs sign and attest the result, by
+  the SHA256 that the build job reports (`_disk-image.yml`, added 2026-12-30).
+  The release job publishes exactly the planned disks, and only as signed in
+  the same run: the sign job also signs a manifest with the run id, SHA256 and
+  file name, which a disk's own signature doesn't cover.
 
 ## Consequences
 
