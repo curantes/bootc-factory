@@ -15,6 +15,10 @@ Network=host
 PodmanArgs=--pid=host
 # Reading the host filesystem requires an unconfined SELinux label.
 SecurityLabelDisable=true
+# It sees the whole host and every process, so it must not share the image's
+# default user (65534) with other apps: it could read their secrets.
+User=60910
+Group=60910
 ReadOnly=true
 NoNewPrivileges=true
 DropCapability=all
@@ -25,6 +29,9 @@ Volume=/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
 Exec=--path.rootfs=/host --web.listen-address=:9100 --web.config.file=/etc/node_exporter/web.yml --collector.systemd
 
 [Service]
+# Also here: at boot, systemd-sysusers.service has a condition that may skip it
+# after an OS update (ConditionNeedsUpdate=/etc).
+ExecStartPre=/usr/bin/systemd-sysusers /usr/lib/sysusers.d/node-exporter.conf
 ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/node-exporter.conf
 Restart=on-failure
 

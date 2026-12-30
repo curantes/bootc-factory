@@ -85,7 +85,7 @@ check "AIDE uses one worker (more hang or corrupt the database, aide#231)"
 
 check "node_exporter runs with the documented setup"
 # Group "nobody" on purpose, as in docs/examples/base-user-data.yaml: here
-# that is gid 99, not the container's 65534, and the image must fix it.
+# that is gid 99, not the container's 60910, and the image must fix it.
 ne=/etc/node_exporter
 install -d -m 0755 "$ne" "$ne/tls"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
@@ -106,6 +106,10 @@ if [[ -z $up ]]; then
 	journalctl -b -u node-exporter.service --no-pager | tail -30
 	fail "node_exporter does not answer"
 fi
+# The systemd collector needs D-Bus, which has to accept the container's user.
+curl -fs --cacert "$ne/tls/tls.crt" https://localhost:9100/metrics | grep '^node_systemd_unit_state' >/dev/null ||
+	fail "node_exporter reports no systemd units"
+[[ $(stat -c %G "$ne/web.yml") == node-exporter ]] || fail "$ne/web.yml has group $(stat -c %G "$ne/web.yml")"
 # docs/examples/base-user-data.yaml opens the port with firewalld's own service.
 [[ $(firewall-cmd --permanent --service=prometheus-node-exporter --get-ports) == 9100/tcp ]] ||
 	fail "firewalld has no prometheus-node-exporter service for 9100/tcp"

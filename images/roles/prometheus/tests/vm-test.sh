@@ -18,6 +18,7 @@ for svc in prometheus alertmanager; do
 	install -m 0640 -g nobody "$tmp/tls.crt" "/etc/$svc/tls/ca.crt"
 	printf 'tls_server_config:\n  cert_file: /etc/%s/tls/tls.crt\n  key_file: /etc/%s/tls/tls.key\n' \
 		"$svc" "$svc" >"/etc/$svc/web.yml"
+	chmod 0640 "/etc/$svc/web.yml" # as in the example
 done
 
 # A data disk, set up as in docs/examples/prometheus-user-data.yaml.
@@ -71,6 +72,19 @@ ready() {
 ready https://localhost:9090/-/ready || { journalctl -u prometheus --no-pager | tail -50; exit 1; }
 ready https://localhost:9093/-/ready || { journalctl -u alertmanager --no-pager | tail -50; exit 1; }
 echo "prometheus and alertmanager are ready"
+
+# node_exporter (started by base.sh) sees the host's files and processes, but
+# must not read the apps' secrets, on the host or through their processes.
+exporter_reads() { podman exec node-exporter cat "$1" >/dev/null 2>&1; }
+exporter_reads /host/etc/os-release || { echo "can't read files as node_exporter"; exit 1; }
+for svc in prometheus alertmanager; do
+	pid=$(podman inspect --format '{{.State.Pid}}' "$svc")
+	exporter_reads "/proc/$pid/status" || { echo "node_exporter doesn't see $svc (pid $pid)"; exit 1; }
+	for f in "/host/etc/$svc/web.yml" "/host/etc/$svc/tls/tls.key" "/proc/$pid/root/etc/$svc/tls/tls.key"; do
+		! exporter_reads "$f" || { echo "node_exporter can read $f"; exit 1; }
+	done
+done
+echo "node_exporter can't read the apps' secrets"
 
 # rule_files is a glob: Prometheus starts without a word if it matches nothing.
 rules=$(curl -fsk https://localhost:9090/api/v1/rules) || { echo "can't list the alert rules"; exit 1; }
