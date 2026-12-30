@@ -40,7 +40,9 @@ and ADR 0010):
 4. Name an app's files after the app, like `tmpfiles.d/<app>.conf` or
    `/usr/share/<app>/` (ADR 0009).
 5. Put secrets and per-host config in cloud-init, never in the image. Gate the
-   unit with `ConditionPathExists=` on its config.
+   unit with `ConditionPathExists=` on its config. An app that sees the host's
+   files or processes gets a user and group of its own, like node_exporter:
+   the images' default, 65534, is shared.
 
 RPMs from the AlmaLinux repos are fine too: `RUN dnf -y install …`.
 

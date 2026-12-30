@@ -5,6 +5,8 @@
 Description=Create the AIDE baseline for a new OS image
 ConditionPathExists=/run/ostree-booted
 ConditionPathExists=!/var/lib/aide/baseline-%A
+# Its start can still change /etc (its group, the group of its files).
+After=node-exporter.service
 
 [Service]
 Type=oneshot
