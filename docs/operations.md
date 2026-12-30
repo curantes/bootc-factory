@@ -111,6 +111,8 @@ hypervisor/cloud platform.**
 
 ## Rollback
 
+### One host
+
 ```sh
 bootc rollback && systemctl reboot                       # previous deployment
 systemctl mask --now bootc-fetch-apply-updates.timer     # after the reboot
@@ -130,6 +132,46 @@ bootc switch --enforce-container-sigpolicy --apply ghcr.io/curantes/bootc-base:1
 
 Always pass `--enforce-container-sigpolicy`: `bootc switch` turns enforcement
 off without it.
+
+### All hosts
+
+Point the tag that hosts follow back at an older build. They take it like any
+update, in their next window or with `bootc upgrade --apply`: bootc installs
+whatever the tag names if we signed it, older or not (ADR 0003).
+
+1. Pause CI, and wait for or cancel a run on `main` that is still going.
+   Otherwise the next merge or scheduled build moves the tag forward again,
+   often the same night: an older image usually has RPM updates waiting.
+
+   ```sh
+   gh workflow disable ci.yml
+   ```
+
+2. Pick a build from the package page (kept 90 days), check it and move the
+   tag. Do this for each affected image: every role has its own. It needs
+   `skopeo login ghcr.io` with a token that has `write:packages`; delete that
+   token afterwards.
+
+   ```sh
+   image=ghcr.io/curantes/bootc-base build=10.3.20261228.213
+   scripts/verify-image.sh "$image:$build"
+   skopeo copy --all --preserve-digests "docker://$image:$build" "docker://$image:10"
+   ```
+
+   `--all --preserve-digests` keeps the digests, and with them the signatures.
+
+3. Fix forward. Pull requests get no checks while CI is paused, so turn it on
+   again when the fix is ready, and merge before the hosts' next window:
+
+   ```sh
+   gh workflow enable ci.yml
+   ```
+
+   If the merge doesn't rebuild the image, run
+   `gh workflow run ci.yml -f force=true`.
+
+Only the OS goes back. `/var` stays as it is, so check that the older apps can
+read data that the newer ones wrote.
 
 ## Signature enforcement
 

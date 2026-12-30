@@ -56,8 +56,18 @@ These have static names: a new version or arch needs a line in `_image.yml`
 A role builds on the published base only if the base carries our signature
 (`scripts/verify-image.sh`), and on `main` on the exact base that the same run
 published, if any. Otherwise anyone who can write packages could move the base
-tag and have the next role build sign their image. They can still move it back
-to an older base that we signed: a signature says nothing about age.
+tag and have the next role build sign their image.
+
+**Accepted risk: older images.** A signature says nothing about age, and bootc
+installs whatever the tag names if it is signed, older or not (tested
+2026-12-30 with bootc 1.17.1). So anyone who can write packages can send role
+builds and hosts back to an older image of ours, with its known
+vulnerabilities, but never to an image we didn't sign. We accept that because
+moving the tag back is also how we roll back all hosts (`docs/operations.md`).
+A check on the host couldn't tell the two apart, and wouldn't notice a tag
+that is held still. So keep `write:packages` to CI, and tokens for a rollback
+short-lived. Look at this again for long-lived production hosts: the weekly
+update could refuse an image with an older build date unless told otherwise.
 
 The split confines third-party code. It does not confine people or bots
 that can push branches here: their pull requests run their own copy of the
