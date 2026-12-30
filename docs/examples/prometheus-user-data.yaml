@@ -56,6 +56,11 @@ write_files:
     permissions: "0640"
     owner: root:nobody
     content: REPLACE_ME            # plaintext of the "prometheus" user above
+  # Another password: every host that Prometheus scrapes gets to see this one.
+  - path: /etc/prometheus/secrets/node-password
+    permissions: "0640"
+    owner: root:nobody
+    content: REPLACE_ME            # the "prometheus" user in node_exporter's web.yml
   - path: /etc/prometheus/tls/ca.crt
     permissions: "0644"
     content: |

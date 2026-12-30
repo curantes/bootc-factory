@@ -172,6 +172,34 @@ whatever the tag names if we signed it, older or not (ADR 0003).
 
 Only the OS goes back. `/var` stays as it is, so check that the older apps can
 read data that the newer ones wrote.
+On a Prometheus host, see "Passwords for scraping" first.
+
+## Passwords for scraping
+
+Prometheus sends `node-password` to every host it scrapes, so a compromised
+host learns it. It must not open Prometheus or Alertmanager: those use
+`scrape-password` (both in `/etc/prometheus/secrets/`).
+
+On a host set up without `node-password`, such as any from before 2026-12-31,
+it starts as a copy of `scrape-password`: scraping works, but the two are the
+same. To separate them, change only the Prometheus host, not the hosts it
+scrapes:
+
+1. Check that `node-password` exists and that the `node` job in
+   `/etc/prometheus/prometheus.yml` uses it, as must any other job that scrapes
+   other hosts. A host that edited this file keeps its own version.
+2. `systemctl stop prometheus.service`. A running Prometheus reads the password
+   again for every scrape, and with its old configuration would send the new
+   one to every host.
+3. Write a new password to `scrape-password`, and its hash
+   (`htpasswd -nbBC 10 "" '<password>' | tr -d ':\n'`) to the `prometheus` user
+   in `/etc/prometheus/web.yml` and `/etc/alertmanager/web.yml`.
+4. `systemctl restart alertmanager.service prometheus.service`
+
+Builds from before 2026-12-31 send `scrape-password` to every host. Before such
+a host goes back to one by its tag, edit its `prometheus.yml` (a comment is
+enough): an update keeps an edited file. `bootc rollback` is safe, since it
+brings back that deployment's own `/etc`.
 
 ## Signature enforcement
 
