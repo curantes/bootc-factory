@@ -20,7 +20,7 @@ Use bootc's own `bootc-fetch-apply-updates.timer`, with drop-ins:
 
 Rollback: `bootc rollback` and reboot, or pin a dated tag with `bootc switch`.
 After a rollback, mask the timer or the next window installs the newest image
-again.
+again. To roll back all hosts, move the tag they follow (`docs/operations.md`).
 
 ## Consequences
 
