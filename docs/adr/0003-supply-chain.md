@@ -110,7 +110,7 @@ shellcheck, branch ruleset with two required checks:
 that all my repositories share. It is followed unpinned, so a change to it
 applies here without a pull request. What may merge without a human is
 decided here: the preset has no automerge. `nix flake check` validates the
-config, locally only.
+config, locally and in CI.
 
 `policy-guard` (`scripts/policy-guard.py`, run from the default branch via
 `pull_request_target`, never executing PR code) decides who may merge without
