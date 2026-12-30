@@ -82,7 +82,10 @@ on AlmaLinux. Trivy's AlmaLinux errata data matches the gate's definition
 Build and provenance generation happen inside a reusable workflow on
 GitHub-hosted runners via `actions/attest`, which GitHub documents as meeting
 SLSA v1.0 **Build L3**. Verify with
-`gh attestation verify oci://… --signer-workflow curantes/bootc-factory/.github/workflows/_image.yml`.
+`gh attestation verify oci://… --repo curantes/bootc-factory --signer-workflow
+curantes/bootc-factory/.github/workflows/_image.yml --source-ref refs/heads/main`.
+The branch matters too: a pull request from a branch here can run its own copy
+of the workflow and attest what it built.
 `slsa-github-generator` is unmaintained and not used.
 
 ## Hygiene

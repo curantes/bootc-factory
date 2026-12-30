@@ -19,8 +19,13 @@ Every published image is signed with the repository's cosign key
 
 ```sh
 scripts/verify-image.sh ghcr.io/curantes/bootc-base:10   # cosign key, checked as bootc does
-gh attestation verify oci://ghcr.io/curantes/bootc-base:10 --repo curantes/bootc-factory
+gh attestation verify oci://ghcr.io/curantes/bootc-base:10 --repo curantes/bootc-factory \
+  --signer-workflow curantes/bootc-factory/.github/workflows/_image.yml \
+  --source-ref refs/heads/main
 ```
+
+Keep `--signer-workflow` and `--source-ref`: with `--repo` alone, provenance from
+any workflow on any branch of the repository passes.
 
 Hosts built from these images enforce the signature on every `bootc upgrade`
 (`/etc/containers/policy.json`).

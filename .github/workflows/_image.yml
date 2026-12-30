@@ -541,9 +541,9 @@ jobs:
         run: |
           # The cosign-key signatures were verified the way bootc does
           # (scripts/verify-image.sh) before publish.sh moved any tag.
-          # This checks the build provenance and its workflow identity.
+          # This checks the build provenance: its workflow and branch.
           gh attestation verify "oci://$REF" --repo "$REPO" \
-            --signer-workflow "$REPO/.github/workflows/_image.yml"
+            --signer-workflow "$REPO/.github/workflows/_image.yml" --source-ref refs/heads/main
           echo "Provenance verified for $REF"
       - name: Summary
         env:
