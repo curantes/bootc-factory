@@ -3,7 +3,9 @@
 # Expected from cloud-init (docs/examples/prometheus-user-data.yaml):
 #   /etc/prometheus/web.yml                  TLS + basic auth for :9090
 #   /etc/prometheus/tls/{ca.crt,tls.crt,tls.key}
-#   /etc/prometheus/secrets/scrape-password  password of user "prometheus"
+#   /etc/prometheus/secrets/scrape-password  password of user "prometheus" on
+#                                            Prometheus and Alertmanager
+#   /etc/prometheus/secrets/node-password    the same user on every node_exporter
 #   /etc/prometheus/file_sd/node/*.yml       node_exporter targets
 #
 # Local edits survive bootc updates (/etc is 3-way merged).
@@ -51,8 +53,9 @@ scrape_configs:
     scheme: https
     tls_config:
       ca_file: /etc/prometheus/tls/ca.crt
+    # Every scraped host sees this password: it must not open anything else.
     basic_auth:
       username: prometheus
-      password_file: /etc/prometheus/secrets/scrape-password
+      password_file: /etc/prometheus/secrets/node-password
     file_sd_configs:
       - files: ["/etc/prometheus/file_sd/node/*.yml"]
