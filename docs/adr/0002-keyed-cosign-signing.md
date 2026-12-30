@@ -23,7 +23,7 @@ e-mail SAN, while Actions certificates carry a URI SAN
   already on the machine and are needed by rpm-ostree rechunking and osbuild.
 - Workflow identity comes from the GitHub build provenance attestation
   (`actions/attest`, verified with `gh attestation verify
-  --signer-workflow`), not from a keyless cosign signature. Until
+  --signer-workflow … --source-ref refs/heads/main`), not from a keyless cosign signature. Until
   2026-11-21 images were also signed keylessly; nothing verified that
   signature (bootc can't, see above), the provenance already binds the
   digest to the workflow with the same Sigstore trust root, and without

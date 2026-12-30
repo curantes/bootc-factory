@@ -122,8 +122,11 @@ jobs:
             echo "Verify before importing:"
             echo '```'
             echo "sha256sum -c SHA256SUMS --ignore-missing"
-            echo "cosign verify-blob --key cosign.pub --bundle <file>.sigstore.json <file>"
-            echo "gh attestation verify <file> --repo $REPO"
+            # Not the key in the release: it could be replaced with the disk.
+            echo "cosign verify-blob --key https://raw.githubusercontent.com/$REPO/main/keys/cosign.pub \\"
+            echo "  --bundle <file>.sigstore.json <file>"
+            echo "gh attestation verify <file> --repo $REPO \\"
+            echo "  --signer-workflow $REPO/.github/workflows/_disk-image.yml --source-ref refs/heads/main"
             echo '```'
           } >notes.md
           gh release create "$TAG" --repo "$REPO" --title "Disk images $TAG" \

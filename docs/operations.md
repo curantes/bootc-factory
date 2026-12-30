@@ -19,8 +19,13 @@ Verify before use:
 # containers/image policy with keys/cosign.pub, as bootc and podman verify.
 # (cosign verify --key fails here: it prefers the provenance bundle.)
 scripts/verify-image.sh ghcr.io/curantes/bootc-base:10
-gh attestation verify oci://ghcr.io/curantes/bootc-base:10 --repo curantes/bootc-factory
+gh attestation verify oci://ghcr.io/curantes/bootc-base:10 --repo curantes/bootc-factory \
+  --signer-workflow curantes/bootc-factory/.github/workflows/_image.yml \
+  --source-ref refs/heads/main
 ```
+
+Keep `--signer-workflow` and `--source-ref`: with `--repo` alone, provenance from
+any workflow on any branch of the repository passes.
 
 ## Creating a VM from the qcow2 release
 
@@ -28,9 +33,18 @@ Download from the latest `disk-*` release and verify:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
-cosign verify-blob --key cosign.pub \
+cosign verify-blob --key https://raw.githubusercontent.com/curantes/bootc-factory/main/keys/cosign.pub \
   --bundle bootc-prometheus-10.3-x86_64.qcow2.sigstore.json bootc-prometheus-10.3-x86_64.qcow2
+gh attestation verify bootc-prometheus-10.3-x86_64.qcow2 --repo curantes/bootc-factory \
+  --signer-workflow curantes/bootc-factory/.github/workflows/_disk-image.yml \
+  --source-ref refs/heads/main
 ```
+
+Take the key from the repository, as above: whoever could replace a disk in a
+release could replace the `cosign.pub` next to it too.
+
+Releases before `disk-20261230-16` were built by `disk-images.yml`: name that
+workflow for them.
 
 Any KVM/QEMU platform or cloud that imports qcow2 works; the image uses
 cloud-init with datasource auto-detection (NoCloud, ConfigDrive, OpenStack,
