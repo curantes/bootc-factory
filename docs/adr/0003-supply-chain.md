@@ -53,6 +53,12 @@ Digests that get pushed, signed or attested always come from job outputs.
 These have static names: a new version or arch needs a line in `_image.yml`
 (the matrix job fails until it has one).
 
+A role builds on the published base only if the base carries our signature
+(`scripts/verify-image.sh`), and on `main` on the exact base that the same run
+published, if any. Otherwise anyone who can write packages could move the base
+tag and have the next role build sign their image. They can still move it back
+to an older base that we signed: a signature says nothing about age.
+
 The split confines third-party code. It does not confine people or bots
 that can push branches here: their pull requests run their own copy of the
 workflows and can request `packages: write` or `id-token`. Only the cosign
@@ -97,7 +103,7 @@ config, locally only.
 `pull_request_target`, never executing PR code) decides who may merge without
 an approval: the owner's PRs, and Renovate PRs that only bump a pin, digest or
 patch version in the files Renovate maintains. Anything else, including gate
-tool images and every protected path (`.github/`, `keys/`, `security/`,
+and SBOM tool images and every protected path (`.github/`, `keys/`, `security/`,
 `lib/factory/`, CIS exceptions, `factory.yaml`), needs the owner's approval of
 the head commit. It backs up `renovate.json5` rather than trusting it: a
 misconfigured or tampered automerge rule, here or in the preset, still can't

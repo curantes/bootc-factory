@@ -172,6 +172,10 @@ jobs:
       base-images: >-
         ${{ github.event_name == 'pull_request' && needs.base.result == 'success'
         && toJSON(needs.base.outputs) || '' }}
+      # Same condition as publish: on another branch the base isn't published.
+      published-base: >-
+        ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        && needs.base.result == 'success' && toJSON(needs.base.outputs) || '' }}
 
   # Single required status check for branch protection.
   ci-ok:

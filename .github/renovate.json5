@@ -130,6 +130,14 @@
       labels: ["dependencies", "review-required"],
     },
     {
+      // Syft writes the SBOM that gets signed: a compromised image could leave
+      // packages out of it.
+      description: "SBOM tool image: review",
+      matchPackageNames: ["docker.io/anchore/syft"],
+      automerge: false,
+      labels: ["dependencies", "review-required"],
+    },
+    {
       // Actions run in every job, including the ones that hold the signing
       // key. Release age can't help here: digest-pinned actions are aged by
       // the tag's commit date, so a hijacked, force-pushed tag passes at once.

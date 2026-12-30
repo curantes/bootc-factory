@@ -25,6 +25,8 @@
 # rebuilds the base: there the base build hands its gated image on (input
 # hand-off) and the roles build on that (input base-images). Otherwise new
 # upstream fixes in the base would fail every role until main republishes it.
+# The published base must carry our signature: whoever can write packages can
+# move its tag, and the role built on it gets signed with the key.
 #
 # Pull requests run only build and sarif. That limits what third-party code
 # can reach, not who can write to the repository: a PR from a branch in this
@@ -54,6 +56,12 @@ on:
           gated base instead of the published one.
         type: string
         default: ""
+      published-base:
+        description: >-
+          Roles only: outputs (JSON) of the base this run published. Build on
+          that index instead of what the tag points at.
+        type: string
+        default: ""
     outputs:
       # The build job's "<manifest digest> <SBOM sha256>" per version and arch.
       image-9-amd64:
@@ -64,6 +72,11 @@ on:
         value: ${{ jobs.build.outputs.image-10-amd64 }}
       image-10-arm64:
         value: ${{ jobs.build.outputs.image-10-arm64 }}
+      # Digest of the published index per version; empty if not published.
+      index-9:
+        value: ${{ jobs.publish.outputs.index-9 }}
+      index-10:
+        value: ${{ jobs.publish.outputs.index-10 }}
 
 permissions: {}
 
@@ -159,6 +172,7 @@ jobs:
         if: inputs.image != 'base'
         env:
           BASE_IMAGES: ${{ inputs.base-images }}
+          PUBLISHED_BASE: ${{ inputs.published-base }}
         run: |
           if [[ -n $BASE_IMAGES ]]; then
             # The digest comes from the base build job's outputs; the
@@ -183,9 +197,17 @@ jobs:
             exit 0
           fi
           ref="$IMAGE_NAMESPACE/bootc-base:$VERSION"
-          digest=$(skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)
-          echo "BASE_IMAGE=$ref@sha256:$digest" >>"$GITHUB_ENV"
-          echo "Building on $ref@sha256:$digest"
+          if [[ -n $PUBLISHED_BASE ]]; then
+            digest=$(jq -r --arg k "index-$VERSION" '.[$k] // ""' <<<"$PUBLISHED_BASE")
+          else
+            digest=sha256:$(skopeo inspect --raw "docker://$ref" | sha256sum | cut -d' ' -f1)
+          fi
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] ||
+            { echo "::error::no published base digest for $VERSION: '$digest'"; exit 1; }
+          # As hosts do. A tag proves nothing, and this build gets signed.
+          scripts/verify-image.sh "$IMAGE_NAMESPACE/bootc-base@$digest"
+          echo "BASE_IMAGE=$ref@$digest" >>"$GITHUB_ENV"
+          echo "Building on $ref@$digest"
 
       - name: Build and rechunk
         run: scripts/build.sh "$IMAGE" "$VERSION"
