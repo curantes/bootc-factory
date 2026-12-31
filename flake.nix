@@ -58,6 +58,7 @@
               skopeo
               cosign # scripts/setup-wizard.sh and key rotation; CI pins cosign 2.x for signing
               gh # scripts/setup-wizard.sh
+              openssl # scripts/setup-wizard.sh and key rotation
               shellcheck
               actionlint
               zizmor

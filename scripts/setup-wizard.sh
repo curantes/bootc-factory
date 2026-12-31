@@ -4,7 +4,7 @@
 #   scripts/setup-wizard.sh
 #
 # Every step asks before acting and can be skipped/re-run. Needs: gh (logged
-# in with repo + admin rights), cosign 2.x, git, jq.
+# in with repo + admin rights), cosign 2.x, git, jq, openssl.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -19,7 +19,7 @@ ask() {
 pause() { read -r -p "Press Enter when done… " _; }
 
 step "Preflight"
-for t in gh cosign git jq; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
+for t in gh cosign git jq openssl; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
 cosign version 2>/dev/null | grep -q 'GitVersion:\s*v2\.' ||
 	echo "WARNING: cosign 2.x recommended (3.x stores signatures where podman/bootc don't look)."
 gh auth status >/dev/null || { echo "Run: gh auth login"; exit 1; }
@@ -61,7 +61,10 @@ fi
 if ask "Generate a NEW cosign key pair and store it in the 'release' environment?"; then
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
-	(umask 077 && cd "$tmp" && cosign generate-key-pair)
+	# RSA-3072, not `cosign generate-key-pair` (P-256): docs/adr/0002-keyed-cosign-signing.md.
+	# The unencrypted key only goes through a pipe, never to disk.
+	(umask 077 && cd "$tmp" && cosign import-key-pair --output-key-prefix cosign \
+		--key <(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null))
 	gh secret set COSIGN_PRIVATE_KEY --env release --repo "$repo" <"$tmp/cosign.key"
 	echo "Enter the SAME key password again to store it as COSIGN_PASSWORD:"
 	gh secret set COSIGN_PASSWORD --env release --repo "$repo"
