@@ -73,8 +73,8 @@
         };
       });
 
-      # Local only: CI doesn't use the flake. The other linters run from
-      # scripts/lint.sh (`just lint`), in CI too.
+      # CI runs this and builds the dev shell (ci.yml, job `flake`). The other
+      # linters run from scripts/lint.sh (`just lint`), in CI too.
       checks = forAllSystems (pkgs: {
         renovate-config = pkgs.runCommand "renovate-config" { nativeBuildInputs = [ pkgs.renovate ]; } ''
           # Doesn't check that the presets in `extends` exist: no network.

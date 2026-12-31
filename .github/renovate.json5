@@ -32,9 +32,8 @@
   vulnerabilityAlerts: {
     labels: ["dependencies", "review-required", "security"],
   },
-  // Weekly flake.lock refresh, all Monday (preset). It only feeds the dev
-  // shell and `nix flake check` (CI doesn't use the flake), so it merges
-  // itself.
+  // Weekly flake.lock refresh, early Monday (preset). It only feeds the dev
+  // shell and `nix flake check`, and CI tests both, so it merges itself.
   lockFileMaintenance: {
     automerge: true,
     labels: ["dependencies", "automerge"],
