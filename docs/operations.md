@@ -232,8 +232,18 @@ also checks the `deploy-time` rules (partitions, mount options, kargs).
 
 Yearly, or immediately if the key may be exposed:
 
-1. `cosign generate-key-pair` locally; save the new key + password in your
-   password manager.
+1. Create an RSA-3072 key locally, in an empty directory outside the
+   repository. Don't use `cosign generate-key-pair` (P-256) or a P-384 key,
+   whose signatures hosts reject; see
+   [ADR 0002](adr/0002-keyed-cosign-signing.md).
+
+   ```bash
+   # The unencrypted key only goes through a pipe; cosign asks for a new password.
+   cosign import-key-pair --output-key-prefix cosign \
+     --key <(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null)
+   ```
+
+   Save `cosign.key` and its password in your password manager.
 2. Commit the new public key as `keys/cosign-<yyyy>.pub` **next to** the old
    one, and in `images/base/rootfs/etc/containers/policy.json` replace
    `"keyPath": "…"` with `"keyPaths": ["…", "…"]` naming both (lint checks
